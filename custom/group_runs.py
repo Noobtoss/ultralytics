@@ -62,7 +62,8 @@ def group_runs(runs_dir, target_dir=None, valid_only=True, tag_runs=False):
                 reference_path = target / "args.yaml" if target.exists() or target.is_symlink() else args_path
                 reference = read_args(reference_path)
             if args != reference:
-                raise ValueError(f"Arguments differ: {reference_path} vs {args_path}")
+                print(f"Arguments differ: {reference_path} vs {args_path}")
+                # raise ValueError(f"Arguments differ: {reference_path} vs {args_path}")
 
             for checkpoint in checkpoints:
                 name = f"{run.name}.pt" if len(checkpoints) == 1 else f"{run.name}_{checkpoint.stem}.pt"
