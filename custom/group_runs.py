@@ -14,10 +14,10 @@ import yaml
 IGNORED_ARGS = {"seed", "name", "run_name", "save_dir"}
 
 
-def read_args(args_path):
-    args = yaml.safe_load(args_path.read_text(encoding="utf-8"))
+def read_args(args_file):
+    args = yaml.safe_load(args_file.read_text(encoding="utf-8"))
     if not isinstance(args, dict):
-        raise ValueError(f"Expected a YAML mapping: {args_path}")
+        raise ValueError(f"Expected a YAML mapping: {args_file}")
     return {key: value for key, value in args.items() if key not in IGNORED_ARGS}
 
 
@@ -45,12 +45,12 @@ def group_runs(runs_dir, target_dir=None, valid_only=True, tag_runs=False):
         reference = None
         moves = {}
         for run in runs:
-            args_path = run / "args.yaml"
+            args_file = run / "args.yaml"
             checkpoints = sorted(path for path in run.rglob("*.pt") if path.is_file())
-            if not args_path.is_file() or not checkpoints:
+            if not args_file.is_file() or not checkpoints:
                 print(f"Warning: skipping {run}: missing args.yaml or .pt checkpoints")
                 continue
-            args = read_args(args_path)
+            args = read_args(args_file)
             if reference is None:
                 if tag_runs:
                     model_name = str(args.get("model_name", "")).lower()
@@ -59,11 +59,11 @@ def group_runs(runs_dir, target_dir=None, valid_only=True, tag_runs=False):
                         target = target_dir / match[0] / group
                     else:
                         print(f"Warning: leaving {target} untagged: unsupported model_name: {model_name}")
-                reference_path = target / "args.yaml" if target.exists() or target.is_symlink() else args_path
-                reference = read_args(reference_path)
+                reference_file = target / "args.yaml" if target.exists() or target.is_symlink() else args_file
+                reference = read_args(reference_file)
             if args != reference:
-                print(f"Arguments differ: {reference_path} vs {args_path}")
-                # raise ValueError(f"Arguments differ: {reference_path} vs {args_path}")
+                print(f"Arguments differ: {reference_file} vs {args_file}")
+                # raise ValueError(f"Arguments differ: {reference_file} vs {args_file}")
 
             for checkpoint in checkpoints:
                 name = f"{run.name}.pt" if len(checkpoints) == 1 else f"{run.name}_{checkpoint.stem}.pt"
@@ -75,7 +75,7 @@ def group_runs(runs_dir, target_dir=None, valid_only=True, tag_runs=False):
             if all(checkpoint in moves.values() for checkpoint in checkpoints):
                 completed.append(run)
         if moves:
-            plans.append((target, {"args.yaml": reference_path, **moves}))
+            plans.append((target, {"args.yaml": reference_file, **moves}))
 
     for target, moves in plans:
         print(f"Organizing into {target}")
