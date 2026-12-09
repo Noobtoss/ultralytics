@@ -53,7 +53,6 @@ def main():
         args = DEFAULT_ARGS
 
     resolve_exp(args)
-    print(args.ckpt)
 
     model = YOLO(args.ckpt)
 
