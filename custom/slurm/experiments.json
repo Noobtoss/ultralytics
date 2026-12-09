@@ -16,12 +16,13 @@
     "cls_feat": null,
     "epochs": 50
   },
-  "07DemoSuperCat": {
+  "07Demo_rtdetr": {
     "imgsz": 1280,
-    "ckpt": "checkpoints/yolo11x.pt",
+    "model": "custom/cfg/cls_feat_rtdetr-x.yaml",
+    "ckpt": "checkpoints/rtdetr-x.pt",
     "data_dir": "../../data_hub/datasets",
-    "train_ann": "experiments/07DemoSuperCat/annotation_train.json",
-    "val_ann": "experiments/07DemoSuperCat/annotation_test.json",
+    "train_ann": "experiments/07Demo/annotation_train.json",
+    "val_ann": "experiments/07Demo/annotation_test.json",
     "cls_feat": null,
     "epochs": 50
   },
