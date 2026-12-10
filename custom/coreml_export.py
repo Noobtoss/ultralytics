@@ -10,18 +10,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # index 1 — lo
 sys.path.insert(0, site.getsitepackages()[0])  # index 0 — conda site-packages (priority)
 
 from ultralytics import YOLO
-from ultralytics.nn.modules.transformer import AIFI, MSDeformAttn
+from ultralytics.nn.modules.head import RTDETRDecoder
 
 sys.path.append(str(Path(__file__).parent))
 sys.path.append(str(Path(__file__).parents[0] / "src"))
 
-from src.coreml.coreml_position_embedding import coreml_position_embedding
-from src.coreml.coreml_deformable_attention import coreml_deformable_attention
-
+from src.coreml.coreml_rtdetr import coreml_rtdetr
 
 DEFAULT_ARGS = Namespace(
-    # exp_dir="../results/yolo11/07Demo",
-    exp_dir="../results/rtdetr/07Demo_rtdetr",
+    exp_dir="../results/yolo11/07Demo",
+    # exp_dir="../results/rtdetr/07Demo_rtdetr",
 )
 
 
@@ -56,28 +54,20 @@ def main():
 
     model = YOLO(args.ckpt)
 
-    model_type = "yolo"  # default
+    model_type = "rtdetr" if isinstance(model.model.model[-1], RTDETRDecoder) else "yolo"
     imgsz = 1280  # default
     if args.args_file is not None and Path(args.args_file).exists():
         with open(args.args_file) as f:
             args = yaml.safe_load(f)
         model.overrides.update(args)
-        model_type = "yolo" if "yolo" in args.get("model",  "") else "rtdetr" if "rtdetr" in args.get("model",  "") else None
         imgsz = args.get("imgsz", 1280)  # YAML value if present
 
     if model_type == "yolo":
         model.export(format="coreml", imgsz=imgsz, nms=True)
 
     if model_type == "rtdetr":
-        original_embedding = AIFI.build_2d_sincos_position_embedding
-        original_attention = MSDeformAttn.forward
-        AIFI.build_2d_sincos_position_embedding = staticmethod(coreml_position_embedding)
-        MSDeformAttn.forward = coreml_deformable_attention
-        try:
-            model.export(format="coreml", imgsz=imgsz, nms=False)
-        finally:
-            AIFI.build_2d_sincos_position_embedding = staticmethod(original_embedding)
-            MSDeformAttn.forward = original_attention
+        path = model.export(format="coreml", imgsz=imgsz, nms=False)
+        coreml_rtdetr(path).save(path)
 
 
 if __name__ == "__main__":
