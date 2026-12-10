@@ -2,10 +2,11 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 import numpy as np
+import torch.distributed as dist
 from ultralytics.engine import validator as validator_module
 from ultralytics.engine.validator import BaseValidator as _BaseValidator
 from ultralytics.models.yolo.detect import DetectionValidator as _DetectionValidator
-from ultralytics.utils import LOGGER
+from ultralytics.utils import LOGGER, RANK
 from ultralytics.utils.metrics import DetMetrics
 from ultralytics.utils.patches import override_configs
 from .coco_dataset import build_coco_dataset
@@ -73,6 +74,19 @@ class DetectionValidator(_DetectionValidator):
                     "im_name": Path(pbatch["im_file"]).name,
                 }
             )
+
+    def gather_stats(self) -> None:
+        super().gather_stats()
+        if RANK == -1:
+            return
+        gathered = [None] * dist.get_world_size() if RANK == 0 else None
+        dist.gather_object(self.metrics_agnostic.stats, gathered, dst=0)
+        self.metrics_agnostic.clear_stats()
+        if RANK == 0:
+            self.metrics_agnostic.stats = {
+                key: [value for stats in gathered for value in stats[key]]
+                for key in self.metrics_agnostic.stats
+            }
 
     def get_stats(self) -> dict[str, Any]:
         """Calculate and return metrics statistics.

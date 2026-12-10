@@ -98,8 +98,8 @@ def on_pretrain_routine_start(trainer):
 def on_fit_epoch_end(trainer):
     """Log training metrics and model information at the end of an epoch."""
     if VERBOSE > 0:
-        _log_plots(trainer.plots, step=trainer.epoch + 1)
-        _log_plots(trainer.validator.plots, step=trainer.epoch + 1)
+        _log_plots(trainer.plots)
+        _log_plots(trainer.validator.plots)
     if trainer.epoch == 0:
         wb.run.log(model_info_for_loggers(trainer), step=trainer.epoch + 1)
     wb.run.log(trainer.metrics, step=trainer.epoch + 1, commit=True)  # commit forces sync
@@ -111,14 +111,14 @@ def on_train_epoch_end(trainer):
     wb.run.log(trainer.lr, step=trainer.epoch + 1)
     if VERBOSE > 0:
         if trainer.epoch == 1:
-            _log_plots(trainer.plots, step=trainer.epoch + 1)
+            _log_plots(trainer.plots)
 
 
 def on_train_end(trainer):
     """Save the best model as an artifact and log final plots at the end of training."""
     if VERBOSE > 0:
-        _log_plots(trainer.validator.plots, step=trainer.epoch + 1)
-        _log_plots(trainer.plots, step=trainer.epoch + 1)
+        _log_plots(trainer.validator.plots)
+        _log_plots(trainer.plots)
         # art = wb.Artifact(type="model", name=f"run_{wb.run.id}_model")
         # if trainer.best.exists():
         #     art.add_file(trainer.best)

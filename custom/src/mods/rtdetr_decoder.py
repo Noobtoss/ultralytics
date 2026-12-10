@@ -6,7 +6,7 @@ from ultralytics.utils import LOGGER
 from ultralytics.nn.modules.head import RTDETRDecoder as _RTDETRDecoder
 from ultralytics.nn.modules.transformer import DeformableTransformerDecoder as _DeformableTransformerDecoder
 from ultralytics.nn.modules.transformer import MLP, DeformableTransformerDecoderLayer
-from ultralytics.nn.modules.utils import inverse_sigmoid, bias_init_with_prob, linear_init
+from ultralytics.nn.modules.utils import inverse_sigmoid, bias_init_with_prob
 
 
 class DeformableTransformerDecoder(_DeformableTransformerDecoder):
@@ -230,8 +230,8 @@ class RTDETRDecoder(_RTDETRDecoder):
 
         Returns:
             outputs (tuple | torch.Tensor): During training, returns a tuple of bounding boxes, scores, and other
-                metadata. During inference, returns a tensor of shape (bs, 300, 4+nc) containing bounding boxes and
-                class scores.
+                metadata. During inference, returns selected detections (bs, queries, 6), or raw boxes and class
+                scores (bs, queries, 4+nc) during Core ML export.
         """
         from ultralytics.models.utils.ops import get_cdn_group
 
@@ -242,7 +242,7 @@ class RTDETRDecoder(_RTDETRDecoder):
         dn_embed, dn_bbox, attn_mask, dn_meta = get_cdn_group(
             batch,
             self.nc,
-            self.num_queries,
+            min(self.num_queries, feats.shape[1]),
             self.denoising_class_embed.weight,
             self.num_denoising,
             self.label_noise_ratio,
@@ -264,33 +264,33 @@ class RTDETRDecoder(_RTDETRDecoder):
             self.query_pos_head,
             attn_mask=attn_mask,
         )
+        if self.training and dn_meta is None:
+            dec_bboxes = dec_bboxes + 0 * self.denoising_class_embed.weight.sum()
         x = dec_bboxes, dec_scores, enc_bboxes, enc_scores, dn_meta
         x = x + (dec_cls_feats,)
         if self.training:
             return x
         # <<< MOD
-        # (bs, 300, 4+nc)
-        y = torch.cat((dec_bboxes.squeeze(0), dec_scores.squeeze(0).sigmoid()), -1)
+        boxes, scores = dec_bboxes.squeeze(0), dec_scores.squeeze(0).sigmoid()
+        if self.export and self.format == "coreml":
+            return torch.cat((boxes, scores), -1)
+        y = self.postprocess(boxes, scores)
         return y if self.export else (y, x)
 
     def _reset_parameters(self):
         """Initialize or reset the parameters of the model's various components with predefined weights and biases."""
         # Class and bbox head init
         bias_cls = bias_init_with_prob(0.01) / 80 * self.nc
-        # NOTE: the weight initialization in `linear_init` would cause NaN when training with custom datasets.
-        # linear_init(self.enc_score_head)
         constant_(self.enc_score_head.bias, bias_cls)
         constant_(self.enc_bbox_head.layers[-1].weight, 0.0)
         constant_(self.enc_bbox_head.layers[-1].bias, 0.0)
         for cls_, reg_ in zip(self.dec_score_head, self.dec_bbox_head):
-            # linear_init(cls_)
             # >>> MOD
             constant_(cls_[-1].bias, bias_cls)
             # <<< MOD
             constant_(reg_.layers[-1].weight, 0.0)
             constant_(reg_.layers[-1].bias, 0.0)
 
-        linear_init(self.enc_output[0])
         xavier_uniform_(self.enc_output[0].weight)
         if self.learnt_init_query:
             xavier_uniform_(self.tgt_embed.weight)

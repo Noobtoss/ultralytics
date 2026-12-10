@@ -1,5 +1,6 @@
 import math
 from ultralytics.utils.loss import E2ELoss
+from ultralytics.utils.torch_utils import unwrap_model
 from .v8_detection_loss import v8DetectionLoss
 from .rtdetr_detection_loss import RTDETRDetectionLoss
 
@@ -59,7 +60,7 @@ class ClsFeatScheduler:
         self.scheduler = _ClsFeatScheduler(name=trainer.args.cls_feat_scheduler,
                                            cls_feat=trainer.args.cls_feat,
                                            total_epochs=trainer.args.epochs)
-        self.model_criterion = trainer.model.criterion
+        self.model_criterion = unwrap_model(trainer.model).criterion
         valid = False
         if isinstance(self.model_criterion, v8DetectionLoss):
             valid = True

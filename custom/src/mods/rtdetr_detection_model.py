@@ -24,9 +24,9 @@ class RTDETRDetectionModel(_RTDETRDetectionModel):
 
         Returns:
             (torch.Tensor): Total loss value.
-            (torch.Tensor): Main three losses in a tensor.
+            (dict): Detached detection and feature losses for logging.
         """
-        if not hasattr(self, "criterion"):
+        if getattr(self, "criterion", None) is None:
             self.criterion = self.init_criterion()
 
         img = batch["img"]
@@ -65,11 +65,12 @@ class RTDETRDetectionModel(_RTDETRDetectionModel):
         )
 
         logging_loss = {k[len("logging_"):]: loss.pop(k) for k in list(loss) if k.startswith("logging_")}
-        logging_loss = torch.as_tensor(
-            [loss[k].detach() for k in ["loss_giou", "loss_class", "loss_bbox"]] +
-            [logging_loss["loss_cls_feat"].detach()],
-            device=img.device
-        )
+        logging_loss = {
+            "giou_loss": loss["loss_giou"].detach(),
+            "cls_loss": loss["loss_class"].detach(),
+            "l1_loss": loss["loss_bbox"].detach(),
+            "cls_feat_loss": logging_loss["loss_cls_feat"].detach(),
+        }
 
         # NOTE: There are like 12 losses in RTDETR, backward with all losses but only show the main three losses.
         return sum(loss.values()), logging_loss

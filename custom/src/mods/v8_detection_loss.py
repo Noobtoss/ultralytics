@@ -80,12 +80,13 @@ class v8DetectionLoss(_v8DetectionLoss):
         loss[1] = class_loss.sum() / target_scores_sum
         # <<< MOD
         # >>> MOD
-        if self.cls_feat_loss is not None and fg_mask.sum():
+        if self.cls_feat_loss is not None:
             cls_feats = cls_feats[fg_mask]
             # Exclude foreground matches whose class target scores are all zero.
             nonzero_iou_mask = target_scores[fg_mask].any(dim=-1)
             if self.cls_feat_proj_head is not None:
                 cls_feats = self.cls_feat_proj_head(cls_feats)
+            loss[3] = cls_feats.sum() * 0  # Keep the projection head in the graph on empty-GT batches.
             # loss[3] = loss[3] = self.cls_feat_loss(cls_feats=cls_feats, target_scores=target_scores[fg_mask].detach())
             if nonzero_iou_mask.sum():
                 loss[3] = self.cls_feat_loss(
@@ -96,18 +97,17 @@ class v8DetectionLoss(_v8DetectionLoss):
             loss[3] *= self.hyp.cls_feat
         # <<< MOD
         # Bbox loss
-        if fg_mask.sum():
-            loss[0], loss[2] = self.bbox_loss(
-                pred_distri,
-                pred_bboxes,
-                anchor_points,
-                target_bboxes / stride_tensor,
-                target_scores,
-                target_scores_sum,
-                fg_mask,
-                imgsz,
-                stride_tensor,
-            )
+        loss[0], loss[2] = self.bbox_loss(
+            pred_distri,
+            pred_bboxes,
+            anchor_points,
+            target_bboxes / stride_tensor,
+            target_scores,
+            target_scores_sum,
+            fg_mask,
+            imgsz,
+            stride_tensor,
+        )
 
         loss[0] *= self.hyp.box  # box gain
         loss[1] *= self.hyp.cls  # cls gain
@@ -117,6 +117,6 @@ class v8DetectionLoss(_v8DetectionLoss):
         return (
             (fg_mask, target_gt_idx, target_bboxes, anchor_points, stride_tensor),
             loss,
-            logging_loss,
+            dict(zip(("box_loss", "cls_loss", "dfl_loss", "cls_feat_loss"), logging_loss)),
         )  # loss(box, cls, dfl, feat)
         # <<< MOD

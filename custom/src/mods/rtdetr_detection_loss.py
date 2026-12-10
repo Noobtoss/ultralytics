@@ -130,7 +130,7 @@ class DETRLoss(_DETRLoss):
         if self.cls_feat_proj_head is not None:
             cls_feats = self.cls_feat_proj_head(cls_feats)
 
-        loss_cls_feat = cls_feats.new_zeros(())
+        loss_cls_feat = cls_feats.sum() * 0  # Keep the projection head in the graph on empty-GT batches.
         if nonzero_iou_mask.sum():
             loss_cls_feat = self.cls_feat_loss(
                 cls_feats=cls_feats[nonzero_iou_mask],
@@ -178,7 +178,7 @@ class DETRLoss(_DETRLoss):
         """
         if match_indices is None:
             match_indices = self.matcher(
-                pred_bboxes, pred_scores, gt_bboxes, gt_cls, gt_groups, masks=masks, gt_mask=gt_mask
+                pred_bboxes, pred_scores, gt_bboxes, gt_cls, gt_groups
             )
 
         idx, gt_idx = self._get_index(match_indices)
@@ -237,8 +237,6 @@ class DETRLoss(_DETRLoss):
                 gt_bboxes,
                 gt_cls,
                 gt_groups,
-                masks=masks[self.uni_match_ind] if masks is not None else None,
-                gt_mask=gt_mask,
             )
         # >>> MOD
         for i, (aux_bboxes, aux_scores, aux_cls_feats) in enumerate(zip(pred_bboxes, pred_scores, cls_feats)):
@@ -369,7 +367,7 @@ class RTDETRDetectionLoss(_RTDETRDetectionLoss):
             assert len(batch["gt_groups"]) == len(dn_pos_idx)
 
             # Get the match indices for denoising
-            match_indices = self.get_dn_match_indices(dn_pos_idx, dn_num_group, batch["gt_groups"])
+            match_indices = self.get_dn_match_indices(dn_pos_idx, dn_num_group, dn_meta["dn_gt_idx"])
 
             # Compute the denoising training loss
             # >>> MOD

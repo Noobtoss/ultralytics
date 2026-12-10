@@ -1,6 +1,7 @@
 from copy import copy
 from ultralytics.utils import RANK, LOGGER
 from ultralytics.models.rtdetr.train import RTDETRTrainer as _RTDETRTrainer
+from ultralytics.utils.torch_utils import unwrap_model
 from .coco_dataset import build_coco_dataset
 
 from .rtdetr_detection_model import RTDETRDetectionModel
@@ -21,8 +22,9 @@ class RTDETRTrainer(_RTDETRTrainer):
 
     def _setup_train(self):
         super()._setup_train()
-        if getattr(self.model, "criterion", None) is None:  # Default done in BaseModel forward
-            self.model.criterion = self.model.init_criterion()
+        model = unwrap_model(self.model)
+        if getattr(model, "criterion", None) is None:  # Default done in BaseModel forward
+            model.criterion = model.init_criterion()
         if getattr(self.args, "cls_feat_scheduler", None) is not None:
             self.add_callback("on_train_epoch_start", ClsFeatScheduler(self).on_train_epoch_start)
             self.add_callback("on_train_epoch_end", ClsFeatScheduler(self).on_train_epoch_end)

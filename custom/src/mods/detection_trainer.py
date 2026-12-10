@@ -33,15 +33,21 @@ class BaseTrainer(_BaseTrainer):
         ]
 
         if cls_feat_proj_head_params:
-            lr = getattr(self.args, "cls_feat_proj_head_lr", None) or optimizer.param_groups[0]['lr']
+            projection_group = min(optimizer.param_groups, key=lambda group: group["lr"]).copy()
+            lr = getattr(self.args, "cls_feat_proj_head_lr", None) or projection_group["lr"]
+            if "use_muon" in projection_group:
+                projection_group["use_muon"] = False  # This group also contains one-dimensional biases.
 
             cls_feat_proj_head_ids = {id(p) for p in cls_feat_proj_head_params}
             for group in optimizer.param_groups:
                 group['params'] = [p for p in group['params'] if id(p) not in cls_feat_proj_head_ids]
             optimizer.add_param_group({
+                **projection_group,
                 "params": cls_feat_proj_head_params,
                 "lr": lr,
                 "initial_lr": lr,
+                "weight_decay": 0.0,
+                "param_group": "cls_feat_proj_head",
             })
             LOGGER.warning(f"[Modded] Moved cls_feat_proj_head to new group lr={lr}")
 
@@ -63,9 +69,9 @@ class DetectionTrainer(_DetectionTrainer):
 
     def _setup_train(self):
         super()._setup_train()
-        # Accepted issue: DDP criterion access fails here, in RT-DETR, and in ClsFeatScheduler.
-        if getattr(self.model, "criterion", None) is None:  # Default done in BaseModel forward
-            self.model.criterion = self.model.init_criterion()
+        model = unwrap_model(self.model)
+        if getattr(model, "criterion", None) is None:  # Default done in BaseModel forward
+            model.criterion = model.init_criterion()
         if getattr(self.args, "cls_feat_scheduler", None) is not None:
             self.add_callback("on_train_epoch_start", ClsFeatScheduler(self).on_train_epoch_start)
             self.add_callback("on_train_epoch_end", ClsFeatScheduler(self).on_train_epoch_end)

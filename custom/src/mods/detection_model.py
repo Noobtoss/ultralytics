@@ -11,4 +11,4 @@ class DetectionModel(_DetectionModel):
         super().__init__(*args, **kwargs)
 
     def init_criterion(self):
-        return E2ELoss(self, v8DetectionLoss) if getattr(self, "end2end", False) else v8DetectionLoss(self)
+        return E2ELoss(self, v8DetectionLoss) if getattr(self.model[-1], "one2one_cv2", None) is not None else v8DetectionLoss(self)
