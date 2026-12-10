@@ -13,7 +13,7 @@ class InstanceSegmentation(BaseSolution):
     drawing segmented masks with bounding boxes and labels.
 
     Attributes:
-        model (str): The segmentation model to use for inference.
+        model (YOLO): The segmentation model instance used for inference.
         line_width (int): Width of the bounding box and text lines.
         names (dict[int, str]): Dictionary mapping class indices to class names.
         clss (list[int]): List of detected class indices.
@@ -71,7 +71,8 @@ class InstanceSegmentation(BaseSolution):
             self.LOGGER.warning("No masks detected! Ensure you're using a supported Ultralytics segmentation model.")
             plot_im = im0
         else:
-            results = Results(im0, path=None, names=self.names, boxes=self.track_data.data, masks=self.masks.data)
+            masks = getattr(self.masks, "local", None) or self.masks.data  # box-local masks stay box-local
+            results = Results(im0, path=None, names=self.names, boxes=self.track_data.data, masks=masks)
             plot_im = results.plot(
                 line_width=self.line_width,
                 boxes=self.show_boxes,

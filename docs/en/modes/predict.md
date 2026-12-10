@@ -1,53 +1,55 @@
 ---
 comments: true
-description: Harness the power of Ultralytics YOLO26 for real-time, high-speed inference on various data sources. Learn about predict mode, key features, and practical applications.
-keywords: Ultralytics, YOLO26, model prediction, inference, predict mode, real-time inference, computer vision, machine learning, streaming, high performance
+description: Run Ultralytics YOLO26 inference on images, videos, streams, and webcams with predict mode, and learn its sources, arguments, Results objects, and plotting.
+keywords: Ultralytics, YOLO26, model prediction, inference, predict mode, real-time inference, computer vision, machine learning, streaming, Results object
 ---
 
 # Model Prediction with Ultralytics YOLO
 
-<img width="1024" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/ultralytics-yolov8-ecosystem-integrations.avif" alt="Ultralytics YOLO ecosystem and integrations">
+<img width="1024" src="https://cdn.ul.run/i/f874ab850f33f361d01a01e9a8c98655.avif" alt="Ultralytics YOLO ecosystem and integrations">
 
 ## Introduction
 
-In the world of [machine learning](https://www.ultralytics.com/glossary/machine-learning-ml) and [computer vision](https://www.ultralytics.com/glossary/computer-vision-cv), the process of making sense of visual data is often called inference or prediction. Ultralytics YOLO26 offers a powerful feature known as **predict mode**, tailored for high-performance, real-time inference across a wide range of data sources.
+In [machine learning](https://www.ultralytics.com/glossary/machine-learning-ml) and [computer vision](https://www.ultralytics.com/glossary/computer-vision-cv), making sense of visual data with a trained model is called inference or prediction. Ultralytics YOLO26 **predict mode** runs fast, [real-time inference](https://www.ultralytics.com/glossary/real-time-inference) across a wide range of data sources.
+
+See the [unreleased YOLO27 preview](../models/yolo27.md#usage-examples) for planned inference examples.
 
 <p align="center">
   <br>
-  <iframe loading="lazy" width="720" height="405" src="https://www.youtube.com/embed/YKbBXWBJloY"
+  <iframe loading="lazy" width="720" height="405" src="https://www.youtube.com/embed/bEkPBwqrIkg"
     title="YouTube video player" frameborder="0"
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
     allowfullscreen>
   </iframe>
   <br>
-  <strong>Watch:</strong> How to Extract Results from Ultralytics YOLO26 Tasks for Custom Projects 🚀
+  <strong>Watch:</strong> Extract Bounding Boxes, Masks, Keypoints, OBB, Depth & More with Ultralytics YOLO26 in Python 🚀
 </p>
 
 ## Real-world Applications
 
-|                   Manufacturing                   |                        Sports                        |                   Safety                    |
-| :-----------------------------------------------: | :--------------------------------------------------: | :-----------------------------------------: |
-| ![Vehicle Spare Parts Detection][car spare parts] | ![Football Player Detection][football player detect] | ![People Fall Detection][human fall detect] |
-|           Vehicle Spare Parts Detection           |              Football Player Detection               |            People Fall Detection            |
+|                                                                       Manufacturing                                                                        |                                                                         Sports                                                                         |                                                                       Safety                                                                       |
+| :--------------------------------------------------------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------: |
+| <video src="https://cdn.ul.run/v/8d51dbecda9c18cb76881aecc63869de.mp4" autoplay loop muted playsinline aria-label="Vehicle Spare Parts Detection"></video> | <video src="https://cdn.ul.run/v/592d7c8102fbf2ea8fa76560a757d476.mp4" autoplay loop muted playsinline aria-label="Football Player Detection"></video> | <video src="https://cdn.ul.run/v/3257bdeaf9a10c56220491608c1582f0.mp4" autoplay loop muted playsinline aria-label="People Fall Detection"></video> |
+|                                                               Vehicle Spare Parts Detection                                                                |                                                               Football Player Detection                                                                |                                                               People Fall Detection                                                                |
 
 ## Why Use Ultralytics YOLO for Inference?
 
-Here's why you should consider YOLO26's predict mode for your various inference needs:
+Key reasons to use YOLO26's predict mode:
 
-- **Versatility:** Capable of running inference on images, videos, and even live streams.
+- **Versatility:** Run inference on images, videos, and live streams.
 - **Performance:** Engineered for real-time, high-speed processing without sacrificing [accuracy](https://www.ultralytics.com/glossary/accuracy).
 - **Ease of Use:** Intuitive Python and CLI interfaces for rapid deployment and testing.
 - **Highly Customizable:** Various settings and parameters to tune the model's inference behavior according to your specific requirements.
-- **Production Ready:** Deploy models as API endpoints on [Ultralytics Platform](https://platform.ultralytics.com) with auto-scaling and monitoring, or run inference locally.
+- **Production Ready:** Deploy models as [Ultralytics Platform inference endpoints](../platform/deploy/endpoints.md) with auto-scaling and monitoring, or run inference locally.
 
 ### Key Features of Predict Mode
 
-YOLO26's predict mode is designed to be robust and versatile, featuring:
+YOLO26's predict mode includes:
 
-- **Multiple Data Source Compatibility:** Whether your data is in the form of individual images, a collection of images, video files, or real-time video streams, predict mode has you covered.
-- **Streaming Mode:** Use the streaming feature to generate a memory-efficient generator of `Results` objects. Enable this by setting `stream=True` in the predictor's call method.
-- **Batch Processing:** Process multiple images or video frames in a single batch, further reducing total inference time.
-- **Integration Friendly:** Easily integrate with existing data pipelines and other software components, thanks to its flexible API.
+- **Multiple Data Source Compatibility:** Predict mode accepts individual images, collections of images, video files, and real-time video streams.
+- **Streaming Mode:** Use the streaming feature to generate a memory-efficient generator of `Results` objects. Enable this by setting `stream=True` in the predictor's call method. Unlike the default behavior (`stream=False`), which returns a list containing all results, `stream=True` yields results one at a time, making it especially useful for long videos and live streams.
+- **Batch Processing:** Process multiple images or video frames in a [single batch](https://www.ultralytics.com/blog/using-ultralytics-yolo11-to-run-batch-inferences), further reducing total inference time.
+- **Integration Friendly:** Integrate with existing data pipelines and other software components through a flexible API.
 
 Ultralytics YOLO models return either a Python list of `Results` objects or a memory-efficient generator of `Results` objects when `stream=True` is passed to the model during inference:
 
@@ -109,10 +111,10 @@ YOLO26 can process different types of input sources for inference, as shown in t
 | ----------------------------------------------------- | ------------------------------------------ | --------------- | -------------------------------------------------------------------------------------------- |
 | image                                                 | `'image.jpg'`                              | `str` or `Path` | Single image file.                                                                           |
 | URL                                                   | `'https://ultralytics.com/images/bus.jpg'` | `str`           | URL to an image.                                                                             |
-| screenshot                                            | `'screen'`                                 | `str`           | Capture a screenshot.                                                                        |
+| screenshot ✅                                         | `'screen'`                                 | `str`           | Capture the screen continuously until stopped.                                               |
 | PIL                                                   | `Image.open('image.jpg')`                  | `PIL.Image`     | HWC format with RGB channels.                                                                |
 | [OpenCV](https://www.ultralytics.com/glossary/opencv) | `cv2.imread('image.jpg')`                  | `np.ndarray`    | HWC format with BGR channels `uint8 (0-255)`.                                                |
-| numpy                                                 | `np.zeros((640,1280,3))`                   | `np.ndarray`    | HWC format with BGR channels `uint8 (0-255)`.                                                |
+| NumPy                                                 | `np.zeros((640,1280,3))`                   | `np.ndarray`    | HWC format with BGR channels `uint8 (0-255)`.                                                |
 | torch                                                 | `torch.zeros(16,3,320,640)`                | `torch.Tensor`  | BCHW format with RGB channels `float32 (0.0-1.0)`.                                           |
 | CSV                                                   | `'sources.csv'`                            | `str` or `Path` | CSV file containing paths to images, videos, or directories.                                 |
 | video ✅                                              | `'video.mp4'`                              | `str` or `Path` | Video file in formats like MP4, AVI, etc.                                                    |
@@ -129,7 +131,7 @@ Below are code examples for using each source type:
 
     === "image"
 
-        Run inference on an image file.
+        [Run inference on an image file](https://academy.ultralytics.com/courses/train-your-first-yolo/predict-on-image).
         ```python
         from ultralytics import YOLO
 
@@ -145,18 +147,18 @@ Below are code examples for using each source type:
 
     === "screenshot"
 
-        Run inference on the current screen content as a screenshot.
+        Run inference on the screen. This source captures continuously until stopped, so use `stream=True` to get a generator of results.
         ```python
         from ultralytics import YOLO
 
         # Load a pretrained YOLO26n model
         model = YOLO("yolo26n.pt")
 
-        # Define current screenshot as source
+        # Define the screen as source
         source = "screen"
 
         # Run inference on the source
-        results = model(source)  # list of Results objects
+        results = model(source, stream=True)  # generator of Results objects
         ```
 
     === "URL"
@@ -211,9 +213,9 @@ Below are code examples for using each source type:
         results = model(source)  # list of Results objects
         ```
 
-    === "numpy"
+    === "NumPy"
 
-        Run inference on an image represented as a numpy array.
+        Run inference on an image represented as a NumPy array.
         ```python
         import numpy as np
 
@@ -249,14 +251,14 @@ Below are code examples for using each source type:
 
     === "CSV"
 
-        Run inference on a collection of images, URLs, videos, and directories listed in a CSV file.
+        Run inference on a collection of images, videos, and directories listed in a CSV file.
         ```python
         from ultralytics import YOLO
 
         # Load a pretrained YOLO26n model
         model = YOLO("yolo26n.pt")
 
-        # Define a path to a CSV file with images, URLs, videos and directories
+        # Define a path to a CSV file with images, videos and directories
         source = "path/to/file.csv"
 
         # Run inference on the source
@@ -368,7 +370,7 @@ Below are code examples for using each source type:
 
         Example `.streams` text file:
 
-        ```
+        ```text
         rtsp://example.com/media1.mp4
         rtsp://example.com/media2.mp4
         rtmp://example2.com/live
@@ -396,12 +398,20 @@ Below are code examples for using each source type:
 
 `model.predict()` accepts multiple arguments that can be passed at inference time to override defaults:
 
-!!! note
+### Fixed shape vs minimum rectangle (`rect`)
 
-    Ultralytics uses minimal padding during inference by default (`rect=True`). In this mode, the shorter side of each image is padded only as much as needed to make it divisible by the model's maximum stride, rather than padding it all the way to the full `imgsz`. When running inference on a batch of images, minimal padding only works if all images have identical size. Otherwise, images are uniformly padded to a square shape with both sides equal to `imgsz`.
+By default, predict uses **`rect=True`**, which enables **minimum-rectangle** padding when possible. The image is scaled to fit inside `imgsz` and padded only to the nearest stride multiple, so the final tensor may be **smaller** than `imgsz`. Minimum-rectangle padding is only used when **all images in the batch have the same shape** and the backend supports it (PyTorch `.pt`, or a dynamic-shape export such as dynamic ONNX). Otherwise, images are padded to the **full** `imgsz` target. Depth and RT-DETR models ignore `rect` and stretch every image to the full `imgsz` without padding.
 
-    - `batch=1`, using `rect` padding by default.
-    - `batch>1`, using `rect` padding only if all the images in one batch have identical size, otherwise using square padding to `imgsz`.
+Use **`rect=False`** to always use the full `imgsz` target. This is recommended when you need a fixed input size to match exported models (ONNX, TensorRT, etc.).
+
+**Integer vs tuple `imgsz`**
+
+- An **integer** `imgsz=640` becomes a square target `(640, 640)` after stride rounding.
+- A **tuple** `imgsz=(384, 672)` sets a rectangular target. With `rect=True`, the actual tensor can be smaller than this target.
+
+**Training vs predict/export**
+
+Training accepts only a single integer `imgsz` (a `[h, w]` list is coerced to the largest value). Predict and export accept either an integer or a `(height, width)` tuple.
 
 !!! example
 
@@ -432,6 +442,38 @@ Visualization arguments:
 
 {% from "macros/visualization-args.md" import param_table %}
 {{ param_table() }}
+
+## Inference Devices
+
+`device` takes PyTorch device names for every model format, so the same value selects the same hardware whether you run a `.pt` checkpoint or an exported model. Leave it unset to use the best available device. Each runtime maps the name onto its own hardware, and [validation](val.md) and [benchmarking](benchmark.md) take the same values:
+
+| Format                                                       | unset              | `cpu`      | `0` or `cuda:0`                       | `mps`     | `xpu`                                   | `npu`                                 |
+| ------------------------------------------------------------ | ------------------ | ---------- | ------------------------------------- | --------- | --------------------------------------- | ------------------------------------- |
+| PyTorch `.pt`, [TorchScript](../integrations/torchscript.md) | CUDA GPU, else CPU | CPU        | NVIDIA GPU                            | Apple GPU | Intel GPU                               | Huawei Ascend NPU                     |
+| [ONNX](../integrations/onnx.md)                              | CUDA GPU, else CPU | CPU        | NVIDIA GPU (CUDA), AMD GPU (MIGraphX) | Core ML   | -                                       | -                                     |
+| [TensorRT](../integrations/tensorrt.md)                      | NVIDIA GPU         | NVIDIA GPU | NVIDIA GPU                            | -         | -                                       | -                                     |
+| [OpenVINO](../integrations/openvino.md)                      | OpenVINO AUTO      | Intel CPU  | -                                     | -         | Intel GPU (`xpu:1` is OpenVINO `GPU.1`) | Intel NPU                             |
+| [LiteRT](../integrations/litert.md)                          | CPU                | CPU        | -                                     | -         | Intel GPU through the OpenVINO plugin   | Intel NPU through the OpenVINO plugin |
+| [PaddlePaddle](../integrations/paddlepaddle.md)              | CUDA GPU, else CPU | CPU        | NVIDIA GPU                            | -         | -                                       | -                                     |
+
+`-` means the runtime has no backend for that device. TorchScript exports of YOLO26 and YOLO11 fail on `mps` at the first prediction, see [TorchScript limitations](../integrations/torchscript.md#limitations-and-troubleshooting). ONNX, TensorRT and PaddlePaddle check the name with PyTorch first, so they reject a device PyTorch cannot see and otherwise run on their default hardware. OpenVINO warns and falls back to AUTO when a requested Intel device is missing, and the LiteRT Intel plugin falls back to CPU. Other formats choose their own hardware: [CoreML](../integrations/coreml.md) runs on the Apple Neural Engine and CPU, [Edge TPU](../integrations/edge-tpu.md) takes `tpu:0`, [NCNN](../integrations/ncnn.md) takes `vulkan:0` for its Vulkan GPU path, and the remaining formats run on their target's CPU or accelerator. The older `intel:cpu`, `intel:gpu` and `intel:npu` names still work as deprecated aliases for `cpu`, `xpu` and `npu`.
+
+!!! example
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        model = YOLO("yolo26n_openvino_model/")
+        results = model("https://ultralytics.com/images/bus.jpg", device="npu")  # Intel NPU
+        ```
+
+    === "CLI"
+
+        ```bash
+        yolo predict model=yolo26n_openvino_model/ source='https://ultralytics.com/images/bus.jpg' device=npu
+        ```
 
 ## Image and Video Formats
 
@@ -504,40 +546,119 @@ All Ultralytics `predict()` calls will return a list of `Results` objects:
 
 `Results` objects have the following attributes:
 
-| Attribute    | Type                  | Description                                                                              |
-| ------------ | --------------------- | ---------------------------------------------------------------------------------------- |
-| `orig_img`   | `np.ndarray`          | The original image as a numpy array.                                                     |
-| `orig_shape` | `tuple`               | The original image shape in (height, width) format.                                      |
-| `boxes`      | `Boxes, optional`     | A Boxes object containing the detection bounding boxes.                                  |
-| `masks`      | `Masks, optional`     | A Masks object containing the detection masks.                                           |
-| `probs`      | `Probs, optional`     | A Probs object containing probabilities of each class for classification task.           |
-| `keypoints`  | `Keypoints, optional` | A Keypoints object containing detected keypoints for each object.                        |
-| `obb`        | `OBB, optional`       | An OBB object containing oriented bounding boxes.                                        |
-| `speed`      | `dict`                | A dictionary of preprocess, inference, and postprocess speeds in milliseconds per image. |
-| `names`      | `dict`                | A dictionary mapping class indices to class names.                                       |
-| `path`       | `str`                 | The path to the image file.                                                              |
-| `save_dir`   | `str, optional`       | Directory to save results.                                                               |
+| Attribute       | Type                     | Description                                                                              |
+| --------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
+| `orig_img`      | `np.ndarray`             | The original image as a NumPy array.                                                     |
+| `orig_shape`    | `tuple`                  | The original image shape in (height, width) format.                                      |
+| `boxes`         | `Boxes, optional`        | A Boxes object containing the detection bounding boxes.                                  |
+| `masks`         | `Masks, optional`        | A Masks object containing the detection masks.                                           |
+| `probs`         | `Probs, optional`        | A Probs object containing probabilities of each class for classification task.           |
+| `keypoints`     | `Keypoints, optional`    | A Keypoints object containing detected keypoints for each object.                        |
+| `obb`           | `OBB, optional`          | An OBB object containing oriented bounding boxes.                                        |
+| `semantic_mask` | `SemanticMask, optional` | A SemanticMask object containing a dense per-pixel class map.                            |
+| `depth`         | `DepthMap, optional`     | A DepthMap object containing a dense per-pixel depth map.                                |
+| `speed`         | `dict`                   | A dictionary of preprocess, inference, and postprocess speeds in milliseconds per image. |
+| `names`         | `dict`                   | A dictionary mapping class indices to class names.                                       |
+| `path`          | `str`                    | The path to the image file.                                                              |
+| `save_dir`      | `str, optional`          | Directory to save results.                                                               |
+
+### Results by Task
+
+Which fields below populate depends on your model's task — [compare detection, segmentation, semantic segmentation, depth estimation, classification, pose, and OBB](../tasks/index.md) if you haven't picked one yet. Each prediction returns one `Results` object per image or frame. The common fields above are always available, while the
+task-specific prediction data is stored in the fields below. YOLO coordinate and confidence tensors are
+`torch.float32`; probability tensors are `torch.float32` unless the model runs in FP16 (`quantize=16` with a PyTorch or TorchScript model off CPU, or an ONNX model with FP16 inputs), then `torch.float16`. After `result.numpy()`, tensors become NumPy arrays with matching NumPy dtypes.
+Instance masks are `torch.uint8` binary tensors, while semantic masks use the smallest practical integer dtype for class
+IDs: `torch.uint8`, `torch.int16`, or `torch.int32`, depending on class count.
+
+=== "Detect"
+
+    | Attribute           | Type            | Shape     | Description                                           |
+    | ------------------- | --------------- | --------- | ----------------------------------------------------- |
+    | `result.boxes`      | `Boxes`         | `(N)`     | Detection boxes.                                      |
+    | `result.boxes.data` | `torch.float32` | `(N,6/7)` | Raw `[x1,y1,x2,y2,conf,cls]`, plus optional track ID. |
+    | `result.boxes.xyxy` | `torch.float32` | `(N,4)`   | `xyxy` pixel boxes.                                   |
+    | `result.boxes.conf` | `torch.float32` | `(N,)`    | Confidence scores.                                    |
+    | `result.boxes.cls`  | `torch.float32` | `(N,)`    | Class IDs; cast to `int` for names.                   |
+
+=== "Segment"
+
+    | Attribute           | Type            | Shape         | Description                         |
+    | ------------------- | --------------- | ------------- | ----------------------------------- |
+    | `result.masks`      | `Masks`         | `(N)`         | Instance masks.                     |
+    | `result.masks.data` | `torch.uint8`   | `(N,H,W)`     | Binary masks, values `0` or `1`.    |
+    | `result.masks.xy`   | `np.float32`    | `list[(P,2)]` | Pixel polygons.                     |
+    | `result.masks.xyn`  | `np.float32`    | `list[(P,2)]` | Normalized polygons.                |
+    | `result.boxes`      | `Boxes`         | `(N)`         | Instance boxes/classes/confidences. |
+    | `result.boxes.cls`  | `torch.float32` | `(N,)`        | Class IDs; cast to `int` for names. |
+
+=== "Semantic"
+
+    | Attribute                   | Type                                            | Shape   | Description                               |
+    | --------------------------- | ----------------------------------------------- | ------- | ----------------------------------------- |
+    | `result.semantic_mask`      | `SemanticMask`                                  | `(H,W)` | Dense class map.                          |
+    | `result.semantic_mask.data` | `torch.uint8`<br>`torch.int16`<br>`torch.int32` | `(H,W)` | Class IDs; dtype selected by class count. |
+    | `result.masks`              | -                                               | -       | No instance masks.                        |
+    | `result.boxes`              | -                                               | -       | No instance boxes/confidences.            |
+
+=== "Depth"
+
+    | Attribute           | Type           | Shape   | Description                                              |
+    | ------------------- | -------------- | ------- | -------------------------------------------------------- |
+    | `result.depth`      | `DepthMap`     | `(H,W)` | Dense per-pixel depth map.                               |
+    | `result.depth.data` | `torch.Tensor` | `(H,W)` | Depth values in meters; call `.cpu().numpy()` for NumPy. |
+    | `result.boxes`      | -              | -       | No instance boxes.                                       |
+    | `result.masks`      | -              | -       | No instance masks.                                       |
+
+=== "Classify"
+
+    | Attribute               | Type            | Shape   | Description            |
+    | ----------------------- | --------------- | ------- | ---------------------- |
+    | `result.probs`          | `Probs`         | `(C,)`  | Class probabilities.   |
+    | `result.probs.data`     | `torch.float32` | `(C,)`  | Probability per class. |
+    | `result.probs.top1`     | `int`           | `()`    | Top class ID.          |
+    | `result.probs.top1conf` | `torch.float32` | `()`    | Top confidence.        |
+    | `result.probs.top5`     | `list[int]`     | `(<=5)` | Top-5 class IDs.       |
+
+=== "Pose"
+
+    | Attribute               | Type            | Shape       | Description                                |
+    | ----------------------- | --------------- | ----------- | ------------------------------------------ |
+    | `result.keypoints`      | `Keypoints`     | `(N)`       | Keypoints.                                 |
+    | `result.keypoints.data` | `torch.float32` | `(N,K,2/3)` | `x,y` plus optional visibility/confidence. |
+    | `result.keypoints.xy`   | `torch.float32` | `(N,K,2)`   | Pixel keypoints.                           |
+    | `result.keypoints.xyn`  | `torch.float32` | `(N,K,2)`   | Normalized keypoints.                      |
+    | `result.boxes`          | `Boxes`         | `(N)`       | Instance boxes.                            |
+
+=== "OBB"
+
+    | Attribute             | Type            | Shape     | Description                              |
+    | --------------------- | --------------- | --------- | ---------------------------------------- |
+    | `result.obb`          | `OBB`           | `(N)`     | Oriented boxes.                          |
+    | `result.obb.data`     | `torch.float32` | `(N,7/8)` | Raw rotated boxes with confidence/class. |
+    | `result.obb.xywhr`    | `torch.float32` | `(N,5)`   | `xywhr` rotated boxes.                   |
+    | `result.obb.xyxyxyxy` | `torch.float32` | `(N,4,2)` | Four corner points.                      |
+    | `result.obb.conf`     | `torch.float32` | `(N,)`    | Confidence scores.                       |
 
 `Results` objects have the following methods:
 
-| Method        | Return Type            | Description                                                                               |
-| ------------- | ---------------------- | ----------------------------------------------------------------------------------------- |
-| `update()`    | `None`                 | Updates the Results object with new detection data (boxes, masks, probs, obb, keypoints). |
-| `cpu()`       | `Results`              | Returns a copy of the Results object with all tensors moved to CPU memory.                |
-| `numpy()`     | `Results`              | Returns a copy of the Results object with all tensors converted to numpy arrays.          |
-| `cuda()`      | `Results`              | Returns a copy of the Results object with all tensors moved to GPU memory.                |
-| `to()`        | `Results`              | Returns a copy of the Results object with tensors moved to specified device and dtype.    |
-| `new()`       | `Results`              | Creates a new Results object with the same image, path, names, and speed attributes.      |
-| `plot()`      | `np.ndarray`           | Plots detection results on an input RGB image and returns the annotated image.            |
-| `show()`      | `None`                 | Displays the image with annotated inference results.                                      |
-| `save()`      | `str`                  | Saves annotated inference results image to file and returns the filename.                 |
-| `verbose()`   | `str`                  | Returns a log string for each task, detailing detection and classification outcomes.      |
-| `save_txt()`  | `str`                  | Saves detection results to a text file and returns the path to the saved file.            |
-| `save_crop()` | `None`                 | Saves cropped detection images to specified directory.                                    |
-| `summary()`   | `List[Dict[str, Any]]` | Converts inference results to a summarized dictionary with optional normalization.        |
-| `to_df()`     | `DataFrame`            | Converts detection results to a Polars DataFrame.                                         |
-| `to_csv()`    | `str`                  | Converts detection results to CSV format.                                                 |
-| `to_json()`   | `str`                  | Converts detection results to JSON format.                                                |
+| Method        | Return Type            | Description                                                                                                     |
+| ------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `update()`    | `None`                 | Updates the Results object with new data such as boxes, masks, probs, obb, keypoints, semantic masks, or depth. |
+| `cpu()`       | `Results`              | Returns a copy of the Results object with all tensors moved to CPU memory.                                      |
+| `numpy()`     | `Results`              | Returns a copy of the Results object with all tensors converted to NumPy arrays.                                |
+| `cuda()`      | `Results`              | Returns a copy of the Results object with all tensors moved to GPU memory.                                      |
+| `to()`        | `Results`              | Returns a copy of the Results object with tensors moved to specified device and dtype.                          |
+| `new()`       | `Results`              | Creates a new Results object with the same image, path, names, and speed attributes.                            |
+| `plot()`      | `np.ndarray`           | Plots detection results on an input BGR image and returns the annotated image.                                  |
+| `show()`      | `None`                 | Displays the image with annotated inference results.                                                            |
+| `save()`      | `str`                  | Saves annotated inference results image to file and returns the filename.                                       |
+| `verbose()`   | `str`                  | Returns a log string for each task, detailing detection and classification outcomes.                            |
+| `save_txt()`  | `str`                  | Saves detection results to a text file and returns the path to the saved file.                                  |
+| `save_crop()` | `None`                 | Saves cropped detection images to specified directory.                                                          |
+| `summary()`   | `List[Dict[str, Any]]` | Converts inference results to a summarized dictionary with optional normalization.                              |
+| `to_df()`     | `DataFrame`            | Converts detection results to a Polars DataFrame.                                                               |
+| `to_csv()`    | `str`                  | Converts detection results to CSV format.                                                                       |
+| `to_json()`   | `str`                  | Converts detection results to JSON format.                                                                      |
 
 For more details see the [`Results` class documentation](../reference/engine/results.md).
 
@@ -566,7 +687,7 @@ Here is a table for the `Boxes` class methods and properties, including their na
 | Name      | Type                      | Description                                                        |
 | --------- | ------------------------- | ------------------------------------------------------------------ |
 | `cpu()`   | Method                    | Move the object to CPU memory.                                     |
-| `numpy()` | Method                    | Convert the object to a numpy array.                               |
+| `numpy()` | Method                    | Convert the object to a NumPy array.                               |
 | `cuda()`  | Method                    | Move the object to CUDA memory.                                    |
 | `to()`    | Method                    | Move the object to the specified device.                           |
 | `xyxy`    | Property (`torch.Tensor`) | Return the boxes in xyxy format.                                   |
@@ -601,16 +722,47 @@ For more details see the [`Boxes` class documentation](../reference/engine/resul
 
 Here is a table for the `Masks` class methods and properties, including their name, type, and description:
 
-| Name      | Type                      | Description                                                     |
-| --------- | ------------------------- | --------------------------------------------------------------- |
-| `cpu()`   | Method                    | Returns the masks tensor on CPU memory.                         |
-| `numpy()` | Method                    | Returns the masks tensor as a numpy array.                      |
-| `cuda()`  | Method                    | Returns the masks tensor on GPU memory.                         |
-| `to()`    | Method                    | Returns the masks tensor with the specified device and dtype.   |
-| `xyn`     | Property (`torch.Tensor`) | A list of normalized segments represented as tensors.           |
-| `xy`      | Property (`torch.Tensor`) | A list of segments in pixel coordinates represented as tensors. |
+| Name      | Type                          | Description                                                                  |
+| --------- | ----------------------------- | ---------------------------------------------------------------------------- |
+| `data`    | Property (`torch.Tensor`)     | `torch.uint8` binary mask tensor with shape `(N,H,W)` and values `0` or `1`. |
+| `cpu()`   | Method                        | Returns the masks tensor on CPU memory.                                      |
+| `numpy()` | Method                        | Returns the masks tensor as a NumPy array.                                   |
+| `cuda()`  | Method                        | Returns the masks tensor on GPU memory.                                      |
+| `to()`    | Method                        | Returns the masks tensor with the specified device and dtype.                |
+| `xyn`     | Property (`list[np.ndarray]`) | A list of normalized mask polygons.                                          |
+| `xy`      | Property (`list[np.ndarray]`) | A list of mask polygons in pixel coordinates.                                |
 
 For more details see the [`Masks` class documentation](../reference/engine/results.md#ultralytics.engine.results.Masks).
+
+### SemanticMask
+
+`SemanticMask` stores one dense class map for semantic segmentation results. Unlike `Masks`, it does not contain one
+binary mask per object and does not provide polygon helpers.
+
+!!! example "SemanticMask"
+
+    ```python
+    from ultralytics import YOLO
+
+    # Load a pretrained YOLO26n-sem Semantic model
+    model = YOLO("yolo26n-sem.pt")
+
+    # Run inference on an image
+    results = model("https://ultralytics.com/images/bus.jpg")  # results list
+
+    # View results
+    for r in results:
+        print(r.semantic_mask.data)  # print the H x W class-ID map
+    ```
+
+| Name      | Type                      | Description                                                                                                        |
+| --------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `data`    | Property (`torch.Tensor`) | Class-ID map with shape `(H,W)`. Dtype is `torch.uint8`, `torch.int16`, or `torch.int32`, selected by class count. |
+| `shape`   | Property (`tuple`)        | Shape of the class map, usually matching `result.orig_shape`.                                                      |
+| `cpu()`   | Method                    | Returns the semantic mask tensor on CPU memory.                                                                    |
+| `numpy()` | Method                    | Returns the semantic mask tensor as a NumPy array.                                                                 |
+| `cuda()`  | Method                    | Returns the semantic mask tensor on GPU memory.                                                                    |
+| `to()`    | Method                    | Returns the semantic mask tensor with the specified device and dtype.                                              |
 
 ### Keypoints
 
@@ -637,18 +789,18 @@ Here is a table for the `Keypoints` class methods and properties, including thei
 | Name      | Type                      | Description                                                       |
 | --------- | ------------------------- | ----------------------------------------------------------------- |
 | `cpu()`   | Method                    | Returns the keypoints tensor on CPU memory.                       |
-| `numpy()` | Method                    | Returns the keypoints tensor as a numpy array.                    |
+| `numpy()` | Method                    | Returns the keypoints tensor as a NumPy array.                    |
 | `cuda()`  | Method                    | Returns the keypoints tensor on GPU memory.                       |
 | `to()`    | Method                    | Returns the keypoints tensor with the specified device and dtype. |
-| `xyn`     | Property (`torch.Tensor`) | A list of normalized keypoints represented as tensors.            |
-| `xy`      | Property (`torch.Tensor`) | A list of keypoints in pixel coordinates represented as tensors.  |
+| `xyn`     | Property (`torch.Tensor`) | Normalized keypoint coordinates with shape `(N,K,2)`.             |
+| `xy`      | Property (`torch.Tensor`) | Keypoint coordinates in pixels with shape `(N,K,2)`.              |
 | `conf`    | Property (`torch.Tensor`) | Returns confidence values of keypoints if available, else None.   |
 
 For more details see the [`Keypoints` class documentation](../reference/engine/results.md#ultralytics.engine.results.Keypoints).
 
 ### Probs
 
-`Probs` object can be used index, get `top1` and `top5` indices and scores of classification.
+`Probs` object can be used to obtain `top1` and `top5` classification indices and scores.
 
 !!! example "Probs"
 
@@ -671,7 +823,7 @@ Here's a table summarizing the methods and properties for the `Probs` class:
 | Name       | Type                      | Description                                                             |
 | ---------- | ------------------------- | ----------------------------------------------------------------------- |
 | `cpu()`    | Method                    | Returns a copy of the probs tensor on CPU memory.                       |
-| `numpy()`  | Method                    | Returns a copy of the probs tensor as a numpy array.                    |
+| `numpy()`  | Method                    | Returns a copy of the probs tensor as a NumPy array.                    |
 | `cuda()`   | Method                    | Returns a copy of the probs tensor on GPU memory.                       |
 | `to()`     | Method                    | Returns a copy of the probs tensor with the specified device and dtype. |
 | `top1`     | Property (`int`)          | Index of the top 1 class.                                               |
@@ -706,7 +858,7 @@ Here is a table for the `OBB` class methods and properties, including their name
 | Name        | Type                      | Description                                                           |
 | ----------- | ------------------------- | --------------------------------------------------------------------- |
 | `cpu()`     | Method                    | Move the object to CPU memory.                                        |
-| `numpy()`   | Method                    | Convert the object to a numpy array.                                  |
+| `numpy()`   | Method                    | Convert the object to a NumPy array.                                  |
 | `cuda()`    | Method                    | Move the object to CUDA memory.                                       |
 | `to()`      | Method                    | Move the object to the specified device.                              |
 | `conf`      | Property (`torch.Tensor`) | Return the confidence values of the boxes.                            |
@@ -753,30 +905,59 @@ The `plot()` method in `Results` objects facilitates visualization of prediction
 
 The `plot()` method supports various arguments to customize the output:
 
-| Argument     | Type                   | Description                                                                | Default           |
-| ------------ | ---------------------- | -------------------------------------------------------------------------- | ----------------- |
-| `conf`       | `bool`                 | Include detection confidence scores.                                       | `True`            |
-| `line_width` | `float`                | Line width of bounding boxes. Scales with image size if `None`.            | `None`            |
-| `font_size`  | `float`                | Text font size. Scales with image size if `None`.                          | `None`            |
-| `font`       | `str`                  | Font name for text annotations.                                            | `'Arial.ttf'`     |
-| `pil`        | `bool`                 | Return image as a PIL Image object.                                        | `False`           |
-| `img`        | `np.ndarray`           | Alternative image for plotting. Uses the original image if `None`.         | `None`            |
-| `im_gpu`     | `torch.Tensor`         | GPU-accelerated image for faster mask plotting. Shape: (1, 3, 640, 640).   | `None`            |
-| `kpt_radius` | `int`                  | Radius for drawn keypoints.                                                | `5`               |
-| `kpt_line`   | `bool`                 | Connect keypoints with lines.                                              | `True`            |
-| `labels`     | `bool`                 | Include class labels in annotations.                                       | `True`            |
-| `boxes`      | `bool`                 | Overlay bounding boxes on the image.                                       | `True`            |
-| `masks`      | `bool`                 | Overlay masks on the image.                                                | `True`            |
-| `probs`      | `bool`                 | Include classification probabilities.                                      | `True`            |
-| `show`       | `bool`                 | Display the annotated image directly using the default image viewer.       | `False`           |
-| `save`       | `bool`                 | Save the annotated image to a file specified by `filename`.                | `False`           |
-| `filename`   | `str`                  | Path and name of the file to save the annotated image if `save` is `True`. | `None`            |
-| `color_mode` | `str`                  | Specify the color mode, e.g., 'instance' or 'class'.                       | `'class'`         |
-| `txt_color`  | `tuple[int, int, int]` | RGB text color for bounding box and image classification label.            | `(255, 255, 255)` |
+| Argument     | Type                         | Description                                                                | Default           |
+| ------------ | ---------------------------- | -------------------------------------------------------------------------- | ----------------- |
+| `conf`       | `bool`                       | Include detection confidence scores.                                       | `True`            |
+| `line_width` | `float`                      | Line width of bounding boxes. Scales with image size if `None`.            | `None`            |
+| `font_size`  | `float`                      | Text font size. Scales with image size if `None`.                          | `None`            |
+| `font`       | `str`                        | Font name for text annotations.                                            | `'Arial.ttf'`     |
+| `pil`        | `bool`                       | Return image as a PIL Image object.                                        | `False`           |
+| `img`        | `np.ndarray \| torch.Tensor` | Alternative image. Tensors must be contiguous HWC BGR uint8.               | `None`            |
+| `kpt_radius` | `int`                        | Radius for drawn keypoints.                                                | `5`               |
+| `kpt_line`   | `bool`                       | Connect keypoints with lines.                                              | `True`            |
+| `labels`     | `bool`                       | Include class labels in annotations.                                       | `True`            |
+| `boxes`      | `bool`                       | Overlay bounding boxes on the image.                                       | `True`            |
+| `masks`      | `bool`                       | Overlay masks on the image.                                                | `True`            |
+| `probs`      | `bool`                       | Include classification probabilities.                                      | `True`            |
+| `show`       | `bool`                       | Display the annotated image directly using the default image viewer.       | `False`           |
+| `save`       | `bool`                       | Save the annotated image to a file specified by `filename`.                | `False`           |
+| `filename`   | `str`                        | Path and name of the file to save the annotated image if `save` is `True`. | `None`            |
+| `color_mode` | `str`                        | Specify the color mode, e.g., 'instance' or 'class'.                       | `'class'`         |
+| `txt_color`  | `tuple[int, int, int]`       | BGR text color for classification labels.                                  | `(255, 255, 255)` |
+
+### Custom Class Colors
+
+`plot()` has no `colors` argument: with the default `color_mode='class'`, each class's color comes from the model. To choose them, add a `colors` list of quoted `"#rrggbb"` strings, indexed by class id, to your [dataset YAML](../datasets/detect/index.md#ultralytics-yolo-format) before training. The trained model saves the list, so `plot()`, `show=True` and `save=True` draw that class's boxes, oriented boxes, masks and labels in it, and exported models keep it. Classes beyond the end of the list use the default palette, and a list with any malformed entry is ignored with a warning. On [Ultralytics Platform](../platform/data/annotation.md#class-colors), the colors you pick on a dataset's **Classes** tab reach models trained on it the same way.
+
+!!! example "Class colors from the dataset YAML"
+
+    === "dataset.yaml"
+
+        ```yaml
+        path: datasets/ppe
+        train: images/train
+        val: images/val
+        names:
+          0: helmet
+          1: no-helmet
+        colors: ["#00c853", "#ff1744"] # helmet green, no-helmet red
+        ```
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        model = YOLO("yolo26n.pt")
+        model.train(data="dataset.yaml", epochs=100)  # the trained model stores the colors
+
+        results = model("site.jpg")
+        results[0].plot()  # helmets green, missing helmets red
+        ```
 
 ## Thread-Safe Inference
 
-Ensuring thread safety during inference is crucial when you are running multiple YOLO models in parallel across different threads. Thread-safe inference guarantees that each thread's predictions are isolated and do not interfere with one another, avoiding race conditions and ensuring consistent and reliable outputs.
+Ensuring [thread safety during inference](../guides/yolo-thread-safe-inference.md) is crucial when you are running multiple YOLO models in parallel across different threads. Thread-safe inference guarantees that each thread's predictions are isolated and do not interfere with one another, avoiding race conditions and ensuring consistent and reliable outputs.
 
 When using YOLO models in a multi-threaded application, it's important to instantiate separate model objects for each thread or employ thread-local storage to prevent conflicts:
 
@@ -800,8 +981,6 @@ When using YOLO models in a multi-threaded application, it's important to instan
     Thread(target=thread_safe_predict, args=("yolo26n.pt", "image1.jpg")).start()
     Thread(target=thread_safe_predict, args=("yolo26n.pt", "image2.jpg")).start()
     ```
-
-For an in-depth look at thread-safe inference with YOLO models and step-by-step instructions, please refer to our [YOLO Thread-Safe Inference Guide](../guides/yolo-thread-safe-inference.md). This guide will provide you with all the necessary information to avoid common pitfalls and ensure that your multi-threaded inference runs smoothly.
 
 ## Streaming Source `for`-loop
 
@@ -850,15 +1029,15 @@ Here's a Python script using OpenCV (`cv2`) and YOLO to run inference on video f
 
 This script will run predictions on each frame of the video, visualize the results, and display them in a window. The loop can be exited by pressing 'q'.
 
-[car spare parts]: https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/car-parts-detection-for-predict.avif
-[football player detect]: https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/football-players-detection.avif
-[human fall detect]: https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/person-fall-detection.avif
+## What's Next
+
+Ready to move past a pretrained model? [Confirm your task fits your problem](../tasks/index.md), format your own data with the [Datasets guide](../datasets/index.md), then [train on it](train.md).
 
 ## FAQ
 
 ### What is Ultralytics YOLO and its predict mode for real-time inference?
 
-Ultralytics YOLO is a state-of-the-art model for real-time [object detection](https://www.ultralytics.com/glossary/object-detection), segmentation, and classification. Its **predict mode** allows users to perform high-speed inference on various data sources such as images, videos, and live streams. Designed for performance and versatility, it also offers batch processing and streaming modes. For more details on its features, check out the [Ultralytics YOLO predict mode](#key-features-of-predict-mode).
+Ultralytics YOLO is a family of state-of-the-art models for real-time [object detection](https://www.ultralytics.com/glossary/object-detection), [instance segmentation](../tasks/segment.md), [semantic segmentation](../tasks/semantic.md), [depth estimation](../tasks/depth.md), [classification](../tasks/classify.md), [pose estimation](../tasks/pose.md), and [oriented bounding box (OBB) detection](../tasks/obb.md). Its [**predict mode**](#key-features-of-predict-mode) runs high-speed inference on data sources such as images, videos, and live streams, with batch processing and streaming support.
 
 ### How can I run inference using Ultralytics YOLO on different data sources?
 
@@ -872,6 +1051,26 @@ To optimize inference speed and manage memory efficiently, you can use the strea
 
 The `model.predict()` method in YOLO supports various arguments such as `conf`, `iou`, `imgsz`, `device`, and more. These arguments allow you to customize the inference process, setting parameters like confidence thresholds, image size, and the device used for computation. Detailed descriptions of these arguments can be found in the [inference arguments](#inference-arguments) section.
 
+### How do I extract embeddings from a YOLO model?
+
+Use `model.embed(source)` to extract feature embeddings from the second-to-last layer, or pass `embed=[layer_index]` to `model.predict()` to choose specific layers.
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("yolo26n.pt")
+source = "https://ultralytics.com/images/bus.jpg"
+
+results = model.predict(source)  # Results objects
+embeddings = model.embed(source)  # list of torch.Tensor embeddings
+```
+
+To plot a whole dataset's embeddings on a 2D map, see [t-SNE Visualization of Image Embeddings](../guides/tsne-embedding-visualization.md).
+
 ### How can I visualize and save the results of YOLO predictions?
 
 After running inference with YOLO, the `Results` objects contain methods for displaying and saving annotated images. You can use methods like `result.show()` and `result.save(filename="result.jpg")` to visualize and save the results. Any missing parent directories in the filename path are created automatically (e.g., `result.save("path/to/result.jpg")`). For a comprehensive list of these methods, refer to the [working with results](#working-with-results) section.
+
+### What license do I need to run Ultralytics YOLO inference in production?
+
+If you use [predict mode](#inference-sources) in a private production workflow, such as detecting vehicle spare parts on a manufacturing line, you need an Ultralytics Enterprise License unless you open-source your entire project under AGPL-3.0. This requirement does not apply if you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. For a closed-source project, the licensing options are the same whether inference runs on-premises, at a customer site or behind a product, SaaS platform or API. The [license checker for production inference](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

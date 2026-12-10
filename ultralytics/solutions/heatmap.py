@@ -6,6 +6,7 @@ from typing import Any
 
 import cv2
 import numpy as np
+import torch
 
 from ultralytics.solutions.object_counter import ObjectCounter
 from ultralytics.solutions.solutions import SolutionAnnotator, SolutionResults
@@ -18,7 +19,6 @@ class Heatmap(ObjectCounter):
     streams. It uses tracked object positions to create a cumulative heatmap effect over time.
 
     Attributes:
-        initialized (bool): Flag indicating whether the heatmap has been initialized.
         colormap (int): OpenCV colormap used for heatmap visualization.
         heatmap (np.ndarray): Array storing the cumulative heatmap data.
         annotator (SolutionAnnotator): Object for drawing annotations on the image.
@@ -31,7 +31,8 @@ class Heatmap(ObjectCounter):
         >>> from ultralytics.solutions import Heatmap
         >>> heatmap = Heatmap(model="yolo26n.pt", colormap=cv2.COLORMAP_JET)
         >>> frame = cv2.imread("frame.jpg")
-        >>> processed_frame = heatmap.process(frame)
+        >>> results = heatmap.process(frame)
+        >>> heatmap_frame = results.plot_im
     """
 
     def __init__(self, **kwargs: Any) -> None:
@@ -42,7 +43,6 @@ class Heatmap(ObjectCounter):
         """
         super().__init__(**kwargs)
 
-        self.initialized = False  # Flag for heatmap initialization
         if self.region is not None:  # Check if user provided the region coordinates
             self.initialize_region()
 
@@ -50,13 +50,15 @@ class Heatmap(ObjectCounter):
         self.colormap = self.CFG["colormap"]
         self.heatmap = None
 
-    def heatmap_effect(self, box: list[float]) -> None:
+    def heatmap_effect(self, box: torch.Tensor) -> None:
         """Efficiently calculate heatmap area and effect location for applying colormap.
 
         Args:
-            box (list[float]): Bounding box coordinates [x0, y0, x1, y1].
+            box (torch.Tensor): Bounding box coordinates [x0, y0, x1, y1] or (4, 2) OBB corner points.
         """
-        x0, y0, x1, y1 = map(int, box)
+        x0, y0, x1, y1 = map(int, self.get_enclosing_box(box))
+        h, w = self.heatmap.shape[:2]
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w), min(y1, h)  # clip OBB corners to image bounds
         radius_squared = (min(x1 - x0, y1 - y0) // 2) ** 2
 
         # Create a meshgrid with region of interest (ROI) for vectorized distance calculations
@@ -80,14 +82,17 @@ class Heatmap(ObjectCounter):
         Returns:
             (SolutionResults): Contains processed image `plot_im`, 'in_count' (int, count of objects entering the
                 region), 'out_count' (int, count of objects exiting the region), 'classwise_count' (dict, per-class
-                object count), and 'total_tracks' (int, total number of tracked objects).
+            {"IN": int, "OUT": int} counts), and 'total_tracks' (int, total number of tracked objects). Counts are only
+                updated when a `region` is provided.
         """
-        if not self.initialized:
-            self.heatmap = np.zeros_like(im0, dtype=np.float32) * 0.99
-            self.initialized = True  # Initialize heatmap only once
+        if self.heatmap is None or self.heatmap.shape != im0.shape[:2]:
+            self.heatmap = np.zeros(im0.shape[:2], dtype=np.float32)
 
         self.extract_tracks(im0)  # Extract tracks
         self.annotator = SolutionAnnotator(im0, line_width=self.line_width)  # Initialize annotator
+
+        if self.region is not None:
+            self.annotator.draw_region(reg_pts=self.region, color=(104, 0, 123), thickness=self.line_width * 2)
 
         # Iterate over bounding boxes, track ids and classes index
         for box, track_id, cls in zip(self.boxes, self.track_ids, self.clss):
@@ -95,7 +100,6 @@ class Heatmap(ObjectCounter):
             self.heatmap_effect(box)
 
             if self.region is not None:
-                self.annotator.draw_region(reg_pts=self.region, color=(104, 0, 123), thickness=self.line_width * 2)
                 self.store_tracking_history(track_id, box)  # Store track history
                 # Get previous position if available
                 prev_position = None
@@ -108,7 +112,7 @@ class Heatmap(ObjectCounter):
             self.display_counts(plot_im)  # Display the counts on the frame
 
         # Normalize, apply colormap to heatmap and combine with original image
-        if self.track_data.is_track:
+        if self.heatmap.any():
             normalized_heatmap = cv2.normalize(self.heatmap, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
             colored_heatmap = cv2.applyColorMap(normalized_heatmap, self.colormap)
             plot_im = cv2.addWeighted(plot_im, 0.5, colored_heatmap, 0.5, 0)

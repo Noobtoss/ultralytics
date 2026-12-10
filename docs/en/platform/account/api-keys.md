@@ -1,49 +1,71 @@
 ---
+plans: [free, pro, enterprise]
+title: Ultralytics API Keys and yolo login
 comments: true
-description: Create and manage API keys for Ultralytics Platform with secure AES-256-GCM encryption for remote training and programmatic access.
-keywords: Ultralytics Platform, API keys, authentication, remote training, security, access control
+description: Create Ultralytics Platform API keys, save one with yolo login, or set ULTRALYTICS_API_KEY on Linux, macOS, or Windows for remote training, ul:// datasets, and the REST API.
+keywords: Ultralytics Platform, API keys, ULTRALYTICS_API_KEY, yolo login, set environment variable Windows, PowerShell, authentication, remote training, security, access control
 ---
 
 # API Keys
 
-[Ultralytics Platform](https://platform.ultralytics.com) API keys enable secure programmatic access for remote training, inference, and automation. Create named keys with AES-256-GCM encryption for different use cases.
+[Ultralytics Platform](https://platform.ultralytics.com) API keys enable secure programmatic access for remote training, inference, and automation. Create named keys with AES-256-GCM encryption for different use cases. AI assistants such as Claude, ChatGPT, and Cursor need no key: they sign in to the [MCP server](../mcp.md) with your account.
 
-![Ultralytics Platform Settings Profile Tab Api Keys Section With Key List](https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/platform/settings-profile-tab-api-keys-section-with-key-list.avif)
+![Ultralytics Platform Settings API Keys Tab Key List](https://cdn.ul.run/i/c1abcc5fad50796fdf1a5bd67fd29c67.avif)<!-- screenshot -->
+
+!!! note "Owner-Only"
+
+    Only the workspace owner can create, view, or revoke a workspace's **Ultralytics API keys**, because these keys authenticate as the workspace owner. Other members cannot view that key list. They can see external provider connection status, but cannot view full provider keys or change those connections. API keys themselves
+    cannot create or revoke other API keys. The one exception is [On Premise worker keys](#on-premise-worker-keys),
+    which are revoked by disconnecting the host from the On Premise integration.
 
 ## Create API Key
 
 Create a new API key:
 
 1. Go to **Settings > API Keys**
-2. Click **Create Key**
+2. Click **Add Key** and select **Ultralytics** as the provider
 3. Enter a name for the key (e.g., "Training Server")
 4. Click **Create Key**
 
-![Ultralytics Platform Settings Profile Tab Create Api Key Dialog](https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/platform/settings-profile-tab-create-api-key-dialog.avif)
+![Ultralytics Platform Settings API Keys Tab Create API Key Dialog](https://cdn.ul.run/i/1ac88baa9f6b51ddfae0ecb2758875a1.avif)<!-- screenshot -->
 
 ### Key Name
 
 Give your key a descriptive name:
 
 - `training-server` - For remote training machines
-- `ci-pipeline` - For CI/CD integration
+- `ci-pipeline` - For [CI/CD](https://www.ultralytics.com/glossary/continuous-integration-ci) integration
 - `local-dev` - For local development
 
 ### Key Display
 
-After creation, the key is displayed once:
+After creation, the key is displayed in a confirmation dialog:
 
-![Ultralytics Platform Settings Profile Tab Api Key Created Copy Dialog](https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/platform/settings-profile-tab-api-key-created-copy-dialog.avif)
+![Ultralytics Platform Settings API Keys Tab API Key Created Copy Dialog](https://cdn.ul.run/i/0061648d44959da04b8f607c42b723eb.avif)<!-- screenshot -->
 
 !!! tip "Copy Your Key"
 
-    Copy your key after creation for easy reference. Keys are also visible in the key list — the platform decrypts and displays full key values so you can copy them anytime.
+    Copy your key after creation. You can also use the copy button in the key list anytime; the list displays only each key's prefix.
+
+## Provider Keys for Agents and Annotation
+
+The same **Settings > API Keys** tab also stores keys for external model providers used by [Agents](../agents.md) and by the paid models in [class-prompted annotation](../data/annotation.md#class-prompted-smart-annotation) and [Generate Similar Images](../data/datasets.md#paid-image-generation-models); annotation and image generation read the key saved in the dataset's workspace. Only the workspace owner can add, replace, or remove these keys; team members can see which providers are connected. Ask the owner to connect a missing provider. To connect a provider as the owner:
+
+1. Click **Add Key**.
+2. Select the provider matching your workflow's language or vision-language model, or the annotation or image generation model you want to run.
+3. Paste that provider's API key into **API Key**, then click **Save Key**. The dialog's **Get an API key** link opens the provider's key page.
+
+An Ultralytics key does not authenticate external model providers. Provider usage is billed through the provider account associated with the saved key. Use the key row's edit control to replace a provider key.
+
+The tab also holds the keys for [Roboflow](../integrations/roboflow.md), [Label Studio](../integrations/label-studio.md), [CVAT](../integrations/cvat.md), and [Weights & Biases](../integrations/weights-biases.md) imports. When the workspace owner connects one of these imports with a key, Platform saves that key here, replacing any key saved before, and later imports in the workspace connect with it automatically. A Roboflow or W&B key that any other team member enters is used for that import only; Label Studio and CVAT imports always run with the workspace's saved token. Delete the key row to stop using a saved key.
+
+![Ultralytics Platform Add API Key dialog with Google Gemini selected as the provider](https://cdn.ul.run/i/d25887575ed998e955cea7ae69901f90.avif)
 
 ## Key Format
 
 API keys follow this format:
 
-```
+```text
 ul_a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4
 ```
 
@@ -53,9 +75,8 @@ ul_a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4
 
 ### Key Security
 
-- Keys are stored with **AES-256-GCM encryption**
-- Authentication uses SHA-256 hash for fast prefix lookup and hash comparison
-- Full key values are never stored in plaintext
+- Keys are stored with **AES-256-GCM encryption**, never in plaintext
+- The first 11 characters (`ul_` plus 8 hex characters) act as a display prefix, so a key can be identified without exposing it
 
 ## Using API Keys
 
@@ -69,33 +90,29 @@ Set your key as an environment variable:
     export ULTRALYTICS_API_KEY="YOUR_API_KEY"
     ```
 
-=== "Windows"
+=== "Windows PowerShell"
 
     ```powershell
     $env:ULTRALYTICS_API_KEY = "YOUR_API_KEY"
     ```
 
+=== "Windows Command Prompt"
+
+    ```bat
+    set ULTRALYTICS_API_KEY=YOUR_API_KEY
+    ```
+
+These lines set the key for the current terminal session only. To keep it across sessions, save it with [`yolo login`](#yolo-cli) instead.
+
 ### YOLO CLI
 
-Set the key using the YOLO CLI:
+Validate and save the key using the YOLO CLI on Python>=3.11. The same command works on Linux, macOS, and Windows:
 
 ```bash
-yolo settings api_key="YOUR_API_KEY"
+yolo login YOUR_API_KEY
 ```
 
-### In Code
-
-Use the key in your Python scripts:
-
-```python
-import os
-
-# From environment (recommended)
-api_key = os.environ.get("ULTRALYTICS_API_KEY")
-
-# Or directly (not recommended for production)
-api_key = "YOUR_API_KEY"
-```
+Training and `ul://` dataset downloads then use the saved key whenever `ULTRALYTICS_API_KEY` is not set; the environment variable takes precedence. Remove the saved key with `yolo logout`.
 
 ### HTTP Headers
 
@@ -103,7 +120,15 @@ Include the key in API requests:
 
 ```bash
 curl -H "Authorization: Bearer YOUR_API_KEY" \
-  https://platform.ultralytics.com/api/...
+  https://api.ultralytics.com/v1/...
+```
+
+Or pass it to the Python SDK (`pip install "ultralytics-platform>=0.1.45"`), which reads `ULTRALYTICS_API_KEY` or the key saved by `yolo login` when `api_key` is omitted:
+
+```python
+from ultralytics_platform import Platform
+
+client = Platform(api_key="YOUR_API_KEY")
 ```
 
 See the [REST API Reference](../api/index.md) for all available endpoints.
@@ -112,16 +137,15 @@ See the [REST API Reference](../api/index.md) for all available endpoints.
 
 Enable metric streaming with your key.
 
-!!! warning "Package Version Requirement"
-
-    Platform integration requires **ultralytics>=8.4.35**. Lower versions will NOT work with Platform.
-
-    ```bash
-    pip install "ultralytics>=8.4.35"
-    ```
+Install or update the Ultralytics package on Python>=3.11 before starting:
 
 ```bash
-export ULTRALYTICS_API_KEY="YOUR_API_KEY"
+pip install -U ultralytics
+```
+
+With the key saved by `yolo login` or set as an [environment variable](#environment-variable), pass a Platform `project`:
+
+```bash
 yolo train model=yolo26n.pt data=coco.yaml project=username/project name=exp1
 ```
 
@@ -133,19 +157,21 @@ See [Cloud Training](../train/cloud-training.md#remote-training) for the complet
 
 All keys are listed on the `Settings > API Keys` tab:
 
-Each key card shows the key name, the full decrypted key value (copyable), relative creation time, and a revoke button.
+Each key row shows the key name, the key prefix, the creation date, a copy button for the full key, and a remove (trash)
+button.
 
 ### Revoke Key
 
 Revoke a key that's compromised or no longer needed:
 
 1. Find the key in the API Keys section
-2. Click the **Revoke** (trash) button
-3. Confirm revocation
+2. Click the remove (trash) button
+3. Click **Remove Key** to confirm
 
 !!! warning "Immediate Effect"
 
-    Revocation is immediate. Any applications using the key will stop working.
+    Revocation is immediate and permanent — the key record is deleted, not disabled. Any applications using the key
+    will stop working.
 
 ### Regenerate Key
 
@@ -160,9 +186,17 @@ If a key is compromised:
 API keys are scoped to the currently active workspace:
 
 - **Personal workspace**: Keys authenticate as your personal account
-- **Team workspace**: Keys authenticate within the team context
+- **Team workspace**: Keys authenticate as the team workspace owner, with full owner permissions in that workspace
 
-When switching workspaces in the sidebar, the API Keys section shows keys for that workspace. Editor role or higher is required to manage workspace API keys. See [Teams](teams.md) for role details.
+When switching workspaces in the sidebar, the API Keys section shows keys for that workspace. Because a workspace key
+carries owner permissions, only the workspace owner can create, view, or revoke one. See [Teams](teams.md) for role
+details.
+
+### On Premise Worker Keys
+
+Connecting an [On Premise](../integrations/on-premise.md) host mints a separate worker key. Worker keys are managed from
+the On Premise integration rather than this tab, are never listed alongside your API keys, and are revoked by
+disconnecting the host — which also cancels that host's queued and running jobs.
 
 ## Security Best Practices
 
@@ -185,10 +219,10 @@ When switching workspaces in the sidebar, the API Keys section shows keys for th
 
 Rotate keys periodically for security:
 
-1. Create new key with same name
-2. Update applications to use new key
+1. Create a new key with the same name
+2. Update applications to use the new key
 3. Verify applications work correctly
-4. Revoke old key
+4. Revoke the old key
 
 !!! tip "Rotation Schedule"
 
@@ -198,40 +232,50 @@ Rotate keys periodically for security:
 
 ### Invalid Key Error
 
+```text
+Invalid API key. Create an API key at https://platform.ultralytics.com/settings?tab=api-keys and send it as Authorization: Bearer <api_key>
 ```
-Error: Invalid API key
-```
+
+The API answers `401` with this message. It starts with `Invalid API key format` when a `ul_` value is malformed, such
+as truncated, and with `Sign in or send an API key` when the request carries no `ul_` key.
 
 Solutions:
 
-1. Verify key is copied correctly (including the `ul_` prefix)
-2. Check key hasn't been revoked
-3. Confirm environment variable is set
-4. Ensure you're using `ultralytics>=8.4.35`
+1. Verify the key is copied correctly (including the `ul_` prefix)
+2. Check that the key hasn't been revoked
+3. Confirm the environment variable is set
+4. Ensure you're using Python>=3.11 and `ultralytics>=8.4.120`
 
 ### Permission Denied
 
+```text
+Access denied
 ```
-Error: Permission denied for this operation
-```
+
+The API answers `403` with this message, or with `Requires editor role or higher` (or another role) when your team role
+is too low. Reading a private resource you cannot access returns `404` instead, for example `Dataset not found`.
 
 Solutions:
 
 1. Verify you're the resource owner or have appropriate workspace access
 2. Check the key belongs to the correct workspace
-3. Create a new key if needed
+3. If you're managing keys in a team workspace, confirm you're the workspace owner — other roles get
+   `Workspace owner access required`
+4. Create a new key if needed
 
 ### Rate Limited
 
+```text
+Rate limit of 100/min exceeded, wait 12s
 ```
-Error: Rate limit exceeded
-```
+
+The message says how long to wait and, for a [category limit](../api/index.md#rate-limits), names that limit.
 
 Solutions:
 
-1. Reduce request frequency — see the [rate limit table](../api/index.md#per-api-key-limits) for per-endpoint limits
+1. Reduce request frequency — see the [rate limit table](../api/index.md#rate-limits) for per-category limits
 2. Implement exponential backoff using the `Retry-After` header
-3. Use a [dedicated endpoint](../deploy/endpoints.md) for unlimited inference throughput
+3. Use a [dedicated endpoint](../deploy/endpoints.md) when you need isolated inference capacity
 
 ## FAQ
 
@@ -241,11 +285,11 @@ There's no hard limit on API keys. Create as many as needed for different applic
 
 ### Do keys expire?
 
-Keys don't expire automatically. They remain valid until revoked. Consider implementing rotation for security.
+Keys don't expire automatically. They remain valid until revoked, so rotate them periodically for security.
 
 ### Can I see my key after creation?
 
-Yes, full key values are visible in the key list on `Settings > API Keys`. The Platform decrypts and displays your keys so you can copy them anytime.
+Yes. The key list on `Settings > API Keys` shows each key's prefix, and its copy button copies the full key value anytime.
 
 ### Are keys region-specific?
 
@@ -253,4 +297,12 @@ Keys work across regions but access data in your account's region only.
 
 ### Can I share keys with team members?
 
-Better practice: Have each team member create their own key. For team workspaces, each member with Editor role or higher can create keys scoped to that workspace.
+No — a team workspace key authenticates as the workspace owner, so only the owner can create or view one, and sharing it
+hands over owner permissions. Have each member create a key in their own personal workspace instead, and ask the owner
+to mint a dedicated workspace key for shared automation such as CI.
+
+### Do keys work in every workspace I belong to?
+
+Partly. Account-scoped endpoints, such as `/v1/account/summary`, `/v1/api-keys`, and `/v1/trash`, act on the workspace
+that created the key. A personal key also reaches a team's datasets, projects, and models through paths or `owner`
+fields that name the team, with your role in that team. Create a key in the team workspace for account-scoped calls and shared automation.

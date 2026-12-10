@@ -2,7 +2,6 @@
 
 import torch
 
-from ultralytics.data.augment import LetterBox
 from ultralytics.engine.predictor import BasePredictor
 from ultralytics.engine.results import Results
 from ultralytics.utils import ops
@@ -16,13 +15,12 @@ class RTDETRPredictor(BasePredictor):
 
     Attributes:
         imgsz (int): Image size for inference (must be square and scale-filled).
-        args (dict): Argument overrides for the predictor.
+        args (SimpleNamespace): Configuration arguments for the predictor.
         model (torch.nn.Module): The loaded RT-DETR model.
         batch (list): Current batch of processed inputs.
 
     Methods:
         postprocess: Postprocess raw model predictions to generate bounding boxes and confidence scores.
-        pre_transform: Pre-transform input images before feeding them into the model for inference.
 
     Examples:
         >>> from ultralytics.utils import ASSETS
@@ -32,15 +30,18 @@ class RTDETRPredictor(BasePredictor):
         >>> predictor.predict_cli()
     """
 
+    scale_fill = True
+
     def postprocess(self, preds, img, orig_imgs):
         """Postprocess the raw predictions from the model to generate bounding boxes and confidence scores.
 
         The method filters detections based on confidence and class if specified in `self.args`. It converts model
-        predictions to Results objects containing properly scaled bounding boxes.
+        predictions (already top-k selected by the decoder head) to Results objects containing properly scaled bounding
+        boxes.
 
         Args:
-            preds (list | tuple): List of [predictions, extra] from the model, where predictions contain bounding boxes
-                and scores.
+            preds (torch.Tensor | list | tuple): Model predictions with shape (bs, num_queries, 6) and format [cx, cy,
+                w, h, score, class] with normalized box coordinates, or a list/tuple whose first element is that tensor.
             img (torch.Tensor): Processed input images with shape (N, 3, H, W).
             orig_imgs (list | torch.Tensor): Original, unprocessed images.
 
@@ -48,40 +49,21 @@ class RTDETRPredictor(BasePredictor):
             (list[Results]): A list of Results objects containing the post-processed bounding boxes, confidence scores,
                 and class labels.
         """
-        if not isinstance(preds, (list, tuple)):  # list for PyTorch inference but list[0] Tensor for export inference
-            preds = [preds, None]
-
-        nd = preds[0].shape[-1]
-        bboxes, scores = preds[0].split((4, nd - 4), dim=-1)
-
+        if isinstance(preds, (list, tuple)):
+            preds = preds[0]
+        bboxes, scores, labels = preds.split((4, 1, 1), dim=-1)
         if not isinstance(orig_imgs, list):  # input images are a torch.Tensor, not a list
             orig_imgs = ops.convert_torch2numpy_batch(orig_imgs)[..., ::-1]
 
         results = []
-        for bbox, score, orig_img, img_path in zip(bboxes, scores, orig_imgs, self.batch[0]):  # (300, 4)
+        for bbox, score, label, orig_img, img_path in zip(bboxes, scores, labels, orig_imgs, self.batch[0]):
             bbox = ops.xywh2xyxy(bbox)
-            max_score, cls = score.max(-1, keepdim=True)  # (300, 1)
-            idx = max_score.squeeze(-1) > self.args.conf  # (300, )
+            idx = score.squeeze(-1) > self.args.conf
             if self.args.classes is not None:
-                idx = (cls == torch.tensor(self.args.classes, device=cls.device)).any(1) & idx
-            pred = torch.cat([bbox, max_score, cls], dim=-1)[idx]  # filter
-            pred = pred[pred[:, 4].argsort(descending=True)][: self.args.max_det]
+                idx = (label == torch.tensor(self.args.classes, device=label.device)).any(1) & idx
+            pred = torch.cat([bbox, score, label], dim=-1)[idx][: self.args.max_det]
             oh, ow = orig_img.shape[:2]
-            pred[..., [0, 2]] *= ow  # scale x coordinates to original width
-            pred[..., [1, 3]] *= oh  # scale y coordinates to original height
+            pred[..., 0:4:2].mul_(ow)  # scale x coordinates to original width
+            pred[..., 1:4:2].mul_(oh)  # scale y coordinates to original height
             results.append(Results(orig_img, path=img_path, names=self.model.names, boxes=pred))
         return results
-
-    def pre_transform(self, im):
-        """Pre-transform input images before feeding them into the model for inference.
-
-        The input images are letterboxed to ensure a square aspect ratio and scale-filled.
-
-        Args:
-            im (list[np.ndarray]): Input images of shape [(H, W, 3) x N].
-
-        Returns:
-            (list): List of pre-transformed images ready for model inference.
-        """
-        letterbox = LetterBox(self.imgsz, auto=False, scale_fill=True)
-        return [letterbox(image=x) for x in im]

@@ -1,6 +1,7 @@
 ---
+title: YOLO26 on Jetson DeepStream & TensorRT
 comments: true
-description: Learn how to deploy Ultralytics YOLO26 on NVIDIA Jetson devices using TensorRT and DeepStream SDK. Explore performance benchmarks and maximize AI capabilities.
+description: Deploy Ultralytics YOLO26 on NVIDIA Jetson with the DeepStream SDK and TensorRT, covering ONNX export, INT8 calibration, multi-stream setup, and headless pipelines.
 keywords: Ultralytics, YOLO26, NVIDIA Jetson, JetPack, AI deployment, embedded systems, deep learning, TensorRT, DeepStream SDK, computer vision
 ---
 
@@ -17,18 +18,20 @@ keywords: Ultralytics, YOLO26, NVIDIA Jetson, JetPack, AI deployment, embedded s
   <strong>Watch:</strong> How to use Ultralytics YOLO26 models with NVIDIA Deepstream on Jetson Orin NX 🚀
 </p>
 
-This comprehensive guide provides a detailed walkthrough for deploying Ultralytics YOLO26 on [NVIDIA Jetson](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/) devices using DeepStream SDK and TensorRT. Here we use TensorRT to maximize the inference performance on the Jetson platform.
+This guide walks through deploying Ultralytics YOLO26 on [NVIDIA Jetson](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/) devices using DeepStream SDK and TensorRT. Here we use [TensorRT](../integrations/tensorrt.md) to maximize the inference performance on the Jetson platform.
 
-<img width="1024" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/deepstream-nvidia-jetson.avif" alt="NVIDIA DeepStream SDK on Jetson platform">
+This guide walks through [DeepStream configuration for YOLO26](#deepstream-configuration-for-yolo26), [INT8 calibration](#int8-calibration), [multi-stream setup](#multistream-setup), and [running without a display](#run-without-a-display).
+
+<img width="1024" src="https://cdn.ul.run/i/e1a3abefffbe04f2b32bb08d151e9e62.avif" alt="NVIDIA DeepStream SDK on Jetson platform">
 
 !!! note
 
-    This guide has been tested with [NVIDIA Jetson Orin Nano Super Developer Kit](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit) running the latest stable JetPack release of [JP6.1](https://developer.nvidia.com/embedded/jetpack-sdk-61),
+    This guide has been tested with [NVIDIA Jetson Orin Nano Super Developer Kit](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/jetson-orin/nano-super-developer-kit) running JetPack release of [JP6.1](https://developer.nvidia.com/embedded/jetpack-sdk-61),
     [Seeed Studio reComputer J4012](https://www.seeedstudio.com/reComputer-J4012-p-5586.html) which is based on NVIDIA Jetson Orin NX 16GB running JetPack release of [JP5.1.3](https://developer.nvidia.com/embedded/jetpack-sdk-513) and [Seeed Studio reComputer J1020 v2](https://www.seeedstudio.com/reComputer-J1020-v2-p-5498.html) which is based on NVIDIA Jetson Nano 4GB running JetPack release of [JP4.6.4](https://developer.nvidia.com/jetpack-sdk-464). It is expected to work across all the NVIDIA Jetson hardware lineup including latest and legacy.
 
 ## What is NVIDIA DeepStream?
 
-[NVIDIA's DeepStream SDK](https://developer.nvidia.com/deepstream-sdk) is a complete streaming analytics toolkit based on GStreamer for AI-based multi-sensor processing, video, audio, and image understanding. It's ideal for vision AI developers, software partners, startups, and OEMs building IVA (Intelligent Video Analytics) apps and services. You can now create stream-processing pipelines that incorporate [neural networks](https://www.ultralytics.com/glossary/neural-network-nn) and other complex processing tasks like tracking, video encoding/decoding, and video rendering. These pipelines enable real-time analytics on video, image, and sensor data. DeepStream's multi-platform support gives you a faster, easier way to develop vision AI applications and services on-premise, at the edge, and in the cloud.
+[NVIDIA's DeepStream SDK](https://developer.nvidia.com/deepstream-sdk) is a complete streaming analytics toolkit based on GStreamer for AI-based multi-sensor processing, video, audio, and image understanding. It's ideal for vision AI developers, software partners, startups, and OEMs building IVA (Intelligent Video Analytics) apps and services. You can create stream-processing pipelines that incorporate [neural networks](https://www.ultralytics.com/glossary/neural-network-nn) and other complex processing tasks like tracking, video encoding/decoding, and video rendering. These pipelines enable real-time analytics on video, image, and sensor data. DeepStream's multi-platform support gives you a faster, easier way to develop vision AI applications and services on-premise, at the edge, and in the cloud.
 
 ## Prerequisites
 
@@ -47,16 +50,12 @@ Before you start to follow this guide:
 
 ## DeepStream Configuration for YOLO26
 
-Here we are using [marcoslucianops/DeepStream-Yolo](https://github.com/marcoslucianops/DeepStream-Yolo) GitHub repository which includes NVIDIA DeepStream SDK support for YOLO models. We appreciate the efforts of marcoslucianops for his contributions!
+Here we are using [marcoslucianops/DeepStream-Yolo](https://github.com/marcoslucianops/DeepStream-Yolo) GitHub repository which includes NVIDIA DeepStream SDK support for YOLO models. We appreciate the contributions of marcoslucianops.
 
 1.  Install Ultralytics with necessary dependencies
 
     ```bash
-    cd ~
-    pip install -U pip
-    git clone https://github.com/ultralytics/ultralytics
-    cd ultralytics
-    pip install -e ".[export]" onnxslim
+    pip install ultralytics onnx onnxslim
     ```
 
 2.  Clone the DeepStream-Yolo repository
@@ -66,14 +65,7 @@ Here we are using [marcoslucianops/DeepStream-Yolo](https://github.com/marcosluc
     git clone https://github.com/marcoslucianops/DeepStream-Yolo
     ```
 
-3.  Copy the `export_yolo26.py` file from `DeepStream-Yolo/utils` directory to the `ultralytics` folder
-
-    ```bash
-    cp ~/DeepStream-Yolo/utils/export_yolo26.py ~/ultralytics
-    cd ultralytics
-    ```
-
-4.  Download Ultralytics YOLO26 detection model (.pt) of your choice from [YOLO26 releases](https://github.com/ultralytics/assets/releases). Here we use [yolo26s.pt](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt).
+3.  Download an Ultralytics YOLO26 detection model (.pt) of your choice from the [YOLO26 project](https://platform.ultralytics.com/ultralytics/yolo26). Here we use [yolo26s.pt](https://platform.ultralytics.com/ultralytics/yolo26/yolo26s).
 
     ```bash
     wget https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt
@@ -81,65 +73,31 @@ Here we are using [marcoslucianops/DeepStream-Yolo](https://github.com/marcosluc
 
     !!! note
 
-        You can also use a [custom-trained YOLO26 model](https://docs.ultralytics.com/modes/train/).
+        You can also use a [custom-trained YOLO26 model](../modes/train.md).
 
-5.  Convert model to ONNX
+4.  Convert the model to ONNX and write the `labels.txt` file DeepStream reads the class names from
 
-    ```bash
-    python3 export_yolo26.py -w yolo26s.pt
+    ```python
+    from ultralytics import YOLO
+
+    model = YOLO("yolo26s.pt")
+    model.export(format="onnx", nms=False, agnostic_nms=True)  # creates 'yolo26s.onnx'
+    with open("labels.txt", "w") as f:
+        f.write("\n".join(model.names.values()))
     ```
 
-    !!! note "Pass the below arguments to the above command"
+    !!! note "Export arguments"
 
-        For DeepStream 5.1, remove the `--dynamic` arg and use `opset` 12 or lower. The default `opset` is 17.
+        `nms=False` exports the NMS-free head, and `agnostic_nms=True` keeps a single class per detection so that `cluster-mode=4` (no clustering) in the DeepStream config does not draw a box twice. Add `imgsz=1280` to change the inference size (default: 640), `batch=4` for a batch size of 4 (the exported batch is static, so it must match `batch-size` in the DeepStream config), and `opset=12` for TensorRT 8.2 or older (DeepStream 6.0.1 and earlier). See the [export arguments](../modes/export.md#arguments) for the full list.
 
-        ```bash
-        --opset 12
-        ```
-
-        To change the inference size (default: 640)
-
-        ```bash
-        -s SIZE
-        --size SIZE
-        -s HEIGHT WIDTH
-        --size HEIGHT WIDTH
-        ```
-
-        Example for 1280:
-
-        ```bash
-        -s 1280
-        or
-        -s 1280 1280
-        ```
-
-        To simplify the ONNX model (DeepStream >= 6.0)
-
-        ```bash
-        --simplify
-        ```
-
-        To use dynamic batch-size (DeepStream >= 6.1)
-
-        ```bash
-        --dynamic
-        ```
-
-        To use static batch-size (example for batch-size = 4)
-
-        ```bash
-        --batch 4
-        ```
-
-6.  Copy the generated `.onnx` model file and `labels.txt` file to the `DeepStream-Yolo` folder
+5.  Copy the generated `.onnx` model file and `labels.txt` file to the `DeepStream-Yolo` folder
 
     ```bash
-    cp yolo26s.pt.onnx labels.txt ~/DeepStream-Yolo
+    cp yolo26s.onnx labels.txt ~/DeepStream-Yolo
     cd ~/DeepStream-Yolo
     ```
 
-7.  Set the CUDA version according to the JetPack version installed
+6.  Set the CUDA version according to the JetPack version installed
 
     For JetPack 4.6.4:
 
@@ -159,24 +117,45 @@ Here we are using [marcoslucianops/DeepStream-Yolo](https://github.com/marcosluc
     export CUDA_VER=12.6
     ```
 
-8.  Compile the library
+    For JetPack 7.1:
+
+    ```bash
+    export CUDA_VER=13.0
+    ```
+
+7.  Compile the library
 
     ```bash
     make -C nvdsinfer_custom_impl_Yolo clean && make -C nvdsinfer_custom_impl_Yolo
     ```
 
-9.  Edit the `config_infer_primary_yolo26.txt` file according to your model (for YOLO26s with 80 classes)
+8.  Edit the `config_infer_primary_yolo26.txt` file according to your model (for YOLO26s with 80 classes)
 
     ```bash
     [property]
     ...
-    onnx-file=yolo26s.pt.onnx
+    onnx-file=yolo26s.onnx
     ...
     num-detected-classes=80
     ...
+    parse-bbox-func-name=NvDsInferParseYolo
+    ...
     ```
 
-10. Edit the `deepstream_app_config` file
+    !!! note "YOLO26 accuracy settings"
+
+        YOLO26 resizes the input with center padding and runs without NMS. For the best [accuracy](https://www.ultralytics.com/glossary/accuracy), add the following to the `[property]` section of `config_infer_primary_yolo26.txt`:
+
+        ```bash
+        [property]
+        ...
+        maintain-aspect-ratio=1
+        symmetric-padding=1
+        cluster-mode=4
+        ...
+        ```
+
+9.  Edit the `deepstream_app_config` file
 
     ```bash
     ...
@@ -185,7 +164,7 @@ Here we are using [marcoslucianops/DeepStream-Yolo](https://github.com/marcosluc
     config-file=config_infer_primary_yolo26.txt
     ```
 
-11. You can also change the video source in `deepstream_app_config` file. Here, a default video file is loaded
+10. You can also change the video source in `deepstream_app_config` file. Here, a default video file is loaded
 
     ```bash
     ...
@@ -202,21 +181,21 @@ deepstream-app -c deepstream_app_config.txt
 
 !!! note
 
-    It will take a long time to generate the TensorRT engine file before starting the inference. So please be patient.
+    Generating the TensorRT engine file can take a long time before inference starts.
 
-<div align=center><img width=1000 src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/yolov8-with-deepstream.avif" alt="YOLO26 with deepstream"></div>
+<div align=center><img width=1000 src="https://cdn.ul.run/i/42c8bde3499593b9dea44594eacfccda.avif" alt="YOLO26 object detection running in NVIDIA DeepStream on Jetson"></div>
 
 !!! tip
 
-    If you want to convert the model to FP16 precision, simply set `model-engine-file=model_b1_gpu0_fp16.engine` and `network-mode=2` inside `config_infer_primary_yolo26.txt`
+    To convert the model to FP16 precision, set `model-engine-file=model_b1_gpu0_fp16.engine` and `network-mode=2` inside `config_infer_primary_yolo26.txt`
 
 ## INT8 Calibration
 
-If you want to use INT8 precision for inference, you need to follow the steps below:
+To use [INT8 precision](https://www.ultralytics.com/glossary/model-quantization) for inference, follow these steps:
 
 !!! note
 
-    Currently INT8 does not work with TensorRT 10.x. This section of the guide has been tested with TensorRT 8.x which is expected to work.
+    The DeepStream-Yolo INT8 calibration in this section has been tested with TensorRT 8.x only; with TensorRT 10 on Jetson Orin Nano it has been [reported to crash](https://github.com/marcoslucianops/DeepStream-Yolo/issues/663). For Ultralytics' own INT8 engine export, see [TensorRT INT8 quantization](../integrations/tensorrt.md#exporting-tensorrt-with-int8-quantization).
 
 1.  Set `OPENCV` environment variable
 
@@ -248,7 +227,7 @@ If you want to use INT8 precision for inference, you need to follow the steps be
 
     !!! note
 
-        NVIDIA recommends at least 500 images to get a good [accuracy](https://www.ultralytics.com/glossary/accuracy). On this example, 1000 images are chosen to get better accuracy (more images = more accuracy). You can set it from **head -1000**. For example, for 2000 images, **head -2000**. This process can take a long time.
+        NVIDIA recommends at least 500 images to get good accuracy. In this example, 1000 images are chosen to get better accuracy (more images generally give more accuracy). You can set it from **head -1000**. For example, for 2000 images, **head -2000**. This process can take a long time.
 
 6.  Create the `calibration.txt` file with all selected images
 
@@ -265,7 +244,7 @@ If you want to use INT8 precision for inference, you need to follow the steps be
 
     !!! note
 
-        Higher INT8_CALIB_BATCH_SIZE values will result in more accuracy and faster calibration speed. Set it according to your GPU memory.
+        Higher `INT8_CALIB_BATCH_SIZE` values give more accurate and faster calibration. Set it according to your GPU memory.
 
 8.  Update the `config_infer_primary_yolo26.txt` file
 
@@ -291,7 +270,9 @@ If you want to use INT8 precision for inference, you need to follow the steps be
     ...
     ```
 
-### Run Inference
+### Run INT8 Inference
+
+Run the same command to build the INT8 engine and start inference:
 
 ```bash
 deepstream-app -c deepstream_app_config.txt
@@ -320,78 +301,61 @@ To set up multiple streams under a single DeepStream application, make the follo
     columns=2
     ```
 
-2. Set `num-sources=4` and add the `uri` entries for all four streams.
+2. Add a separate `[sourceN]` group for each stream, each with its own `uri` and `num-sources=1`.
 
     ```bash
     [source0]
     enable=1
     type=3
-    uri=path/to/video1.jpg
-    uri=path/to/video2.jpg
-    uri=path/to/video3.jpg
-    uri=path/to/video4.jpg
-    num-sources=4
+    uri=file:///path/to/video1.mp4
+    num-sources=1
+
+    [source1]
+    enable=1
+    type=3
+    uri=file:///path/to/video2.mp4
+    num-sources=1
+
+    [source2]
+    enable=1
+    type=3
+    uri=file:///path/to/video3.mp4
+    num-sources=1
+
+    [source3]
+    enable=1
+    type=3
+    uri=file:///path/to/video4.mp4
+    num-sources=1
     ```
 
-### Run Inference
+### Run Multi-Stream Inference
+
+Run the same command to launch all streams in the tiled display:
 
 ```bash
 deepstream-app -c deepstream_app_config.txt
 ```
 
-<div align=center><img width=1000 src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/multistream-setup.avif" alt="DeepStream multi-camera streaming configuration"></div>
+<div align=center><img width=1000 src="https://cdn.ul.run/i/05593b559056db5d9d9320800650c67e.avif" alt="DeepStream multi-camera streaming configuration"></div>
 
-## Benchmark Results
+## Run Without a Display
 
-The following benchmarks summarizes how YOLO26 models perform at different TensorRT precision levels with an input size of 640x640 on NVIDIA Jetson Orin NX 16GB.
+For pipelines without a live preview, disable the tiler and on-screen display and replace the display sink with a `FakeSink` in `deepstream_app_config.txt`. NVIDIA measured up to 258 MB of memory saved with these changes in a DeepStream pipeline on Jetson ([NVIDIA blog](https://developer.nvidia.com/blog/maximizing-memory-efficiency-to-run-bigger-models-on-nvidia-jetson/)).
 
-### Comparison Chart
+```bash
+[tiled-display]
+enable=0
 
-<div align=center><img width=1000 src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/jetson-deepstream-benchmarks.avif" alt="NVIDIA Jetson DeepStream performance benchmarks"></div>
+[osd]
+enable=0
 
-### Detailed Comparison Table
+[sink0]
+enable=1
+type=1
+```
 
-!!! tip "Performance"
-
-    === "YOLO11n"
-
-        | Format          | Status | Inference time (ms/im) |
-        |-----------------|--------|------------------------|
-        | TensorRT (FP32) | ✅      | 8.64                   |
-        | TensorRT (FP16) | ✅      | 5.27                   |
-        | TensorRT (INT8) | ✅      | 4.54                   |
-
-    === "YOLO11s"
-
-        | Format          | Status | Inference time (ms/im) |
-        |-----------------|--------|------------------------|
-        | TensorRT (FP32) | ✅      | 14.53                  |
-        | TensorRT (FP16) | ✅      | 7.91                   |
-        | TensorRT (INT8) | ✅      | 6.05                   |
-
-    === "YOLO11m"
-
-        | Format          | Status | Inference time (ms/im) |
-        |-----------------|--------|------------------------|
-        | TensorRT (FP32) | ✅      | 32.05                  |
-        | TensorRT (FP16) | ✅      | 15.55                  |
-        | TensorRT (INT8) | ✅      | 10.43                  |
-
-    === "YOLO11l"
-
-        | Format          | Status | Inference time (ms/im) |
-        |-----------------|--------|------------------------|
-        | TensorRT (FP32) | ✅      | 39.68                  |
-        | TensorRT (FP16) | ✅      | 19.88                  |
-        | TensorRT (INT8) | ✅      | 13.64                  |
-
-    === "YOLO11x"
-
-        | Format          | Status | Inference time (ms/im) |
-        |-----------------|--------|------------------------|
-        | TensorRT (FP32) | ✅      | 80.65                  |
-        | TensorRT (FP16) | ✅      | 39.06                  |
-        | TensorRT (INT8) | ✅      | 22.83                  |
+For device-level memory savings, such as headless boot, see [memory optimization on Jetson](nvidia-jetson.md#memory-optimization-tips-for-nvidia-jetson). For TensorRT FP32, FP16, and INT8 benchmarks of YOLO26 on Jetson devices, see the [NVIDIA Jetson benchmarks](nvidia-jetson.md#nvidia-jetson-yolo26-benchmarks).
 
 ## Acknowledgments
 
@@ -399,36 +363,33 @@ This guide was initially created by our friends at Seeed Studio, Lakshantha and 
 
 ## FAQ
 
-### How do I set up Ultralytics YOLO26 on an NVIDIA Jetson device?
-
-To set up Ultralytics YOLO26 on an [NVIDIA Jetson](https://www.nvidia.com/en-us/autonomous-machines/embedded-systems/) device, you first need to install the [DeepStream SDK](https://developer.nvidia.com/deepstream-getting-started) compatible with your JetPack version. Follow the step-by-step guide in our [Quick Start Guide](nvidia-jetson.md) to configure your NVIDIA Jetson for YOLO26 deployment.
-
-### What is the benefit of using TensorRT with YOLO26 on NVIDIA Jetson?
-
-Using TensorRT with YOLO26 optimizes the model for inference, significantly reducing latency and improving throughput on NVIDIA Jetson devices. TensorRT provides high-performance, low-latency [deep learning](https://www.ultralytics.com/glossary/deep-learning-dl) inference through layer fusion, precision calibration, and kernel auto-tuning. This leads to faster and more efficient execution, particularly useful for real-time applications like video analytics and autonomous machines.
-
 ### Can I run Ultralytics YOLO26 with DeepStream SDK across different NVIDIA Jetson hardware?
 
 Yes, the guide for deploying Ultralytics YOLO26 with the DeepStream SDK and TensorRT is compatible across the entire NVIDIA Jetson lineup. This includes devices like the Jetson Orin NX 16GB with [JetPack 5.1.3](https://developer.nvidia.com/embedded/jetpack-sdk-513) and the Jetson Nano 4GB with [JetPack 4.6.4](https://developer.nvidia.com/jetpack-sdk-464). Refer to the section [DeepStream Configuration for YOLO26](#deepstream-configuration-for-yolo26) for detailed steps.
 
 ### How can I convert a YOLO26 model to ONNX for DeepStream?
 
-To convert a YOLO26 model to ONNX format for deployment with DeepStream, use the `utils/export_yolo26.py` script from the [DeepStream-Yolo](https://github.com/marcoslucianops/DeepStream-Yolo) repository.
+Export the model with the NMS-free head using the Ultralytics exporter, and write the `labels.txt` file DeepStream reads the class names from:
 
-Here's an example command:
+```python
+from ultralytics import YOLO
 
-```bash
-python3 utils/export_yolo26.py -w yolo26s.pt --opset 12 --simplify
+model = YOLO("yolo26s.pt")
+model.export(format="onnx", nms=False, agnostic_nms=True)  # creates 'yolo26s.onnx'
+with open("labels.txt", "w") as f:
+    f.write("\n".join(model.names.values()))
 ```
 
-For more details on model conversion, check out our [model export section](../modes/export.md).
+Add `opset=12` for TensorRT 8.2 or older (DeepStream 6.0.1 and earlier). For more details on model conversion, check out our [model export section](../modes/export.md).
 
-### What are the performance benchmarks for YOLO on NVIDIA Jetson Orin NX?
+### How do I run INT8 inference with YOLO26 on DeepStream?
 
-The performance of YOLO26 models on NVIDIA Jetson Orin NX 16GB varies based on TensorRT precision levels. For example, YOLO26s models achieve:
+To run INT8 inference, calibrate the model on a representative image set and switch the DeepStream config to INT8 mode. Download the COCO val2017 images, select around 1000 calibration images, set the `INT8_CALIB_IMG_PATH` and `INT8_CALIB_BATCH_SIZE` environment variables, then update `config_infer_primary_yolo26.txt` with `model-engine-file=model_b1_gpu0_int8.engine`, `int8-calib-file=calib.table`, and `network-mode=1`. See the [INT8 Calibration](#int8-calibration) section for the full steps and TensorRT version notes.
 
-- **FP32 Precision**: 14.6 ms/im, 68.5 FPS
-- **FP16 Precision**: 7.94 ms/im, 126 FPS
-- **INT8 Precision**: 5.95 ms/im, 168 FPS
+### How do I run multiple camera streams with DeepStream on Jetson?
 
-These benchmarks underscore the efficiency and capability of using TensorRT-optimized YOLO26 models on NVIDIA Jetson hardware. For further details, see our [Benchmark Results](#benchmark-results) section.
+To process multiple streams in a single DeepStream application, edit the `deepstream_app_config.txt` file to add a tiled-display grid and list each source URI. Set the `rows` and `columns` under `[tiled-display]` to build the grid, add a separate `[sourceN]` group per stream with its own `uri` and `num-sources=1`, and adjust the grid to fit the number of streams. See the [MultiStream Setup](#multistream-setup) section for a complete example.
+
+### What license do I need to run Ultralytics YOLO in a production DeepStream pipeline?
+
+If your Jetson runs Ultralytics YOLO across [multiple camera streams](#multistream-setup) for a commercial video analytics product or a private monitoring system, you need an Ultralytics Enterprise License unless you open-source your entire project under AGPL-3.0. This requirement does not apply if you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The [license checker for video analytics](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

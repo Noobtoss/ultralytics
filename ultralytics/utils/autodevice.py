@@ -6,7 +6,6 @@ import random
 from typing import Any
 
 from ultralytics.utils import LOGGER
-from ultralytics.utils.checks import check_requirements
 
 
 class GPUInfo:
@@ -14,19 +13,16 @@ class GPUInfo:
 
     Provides methods to query detailed GPU statistics (utilization, memory, temp, power) and select the most idle GPUs
     based on configurable criteria. It safely handles the absence or initialization failure of the pynvml library by
-    logging warnings and disabling related features, preventing application crashes.
-
-    Includes fallback logic using `torch.cuda` for basic device counting if NVML is unavailable during GPU
-    selection. Manages NVML initialization and shutdown internally.
+    logging warnings and disabling related features, preventing application crashes. Manages NVML initialization and
+    shutdown internally.
 
     Attributes:
         pynvml (module | None): The `pynvml` module if successfully imported and initialized, otherwise `None`.
-        nvml_available (bool): Indicates if `pynvml` is ready for use. True if import and `nvmlInit()` succeeded, False
-            otherwise.
+        nvml_available (bool): Indicates if `pynvml` is ready for use. True if `nvmlInit()` succeeded, False otherwise.
         gpu_stats (list[dict[str, Any]]): A list of dictionaries, each holding stats for one GPU, populated on
         initialization and by `refresh_stats()`. Keys include: 'index', 'name', 'utilization' (%), 'memory_used' (MiB),
-            'memory_total' (MiB), 'memory_free' (MiB), 'temperature' (C), 'power_draw' (W), 'power_limit' (W or 'N/A').
-            Empty if NVML is unavailable or queries fail.
+            'memory_total' (MiB), 'memory_free' (MiB), 'temperature' (C), 'power_draw' (W), 'power_limit' (W). Numeric
+            values are -1 when a query fails. Empty if NVML is unavailable or queries fail.
 
     Methods:
         refresh_stats: Refresh the internal gpu_stats list by querying NVML.
@@ -36,6 +32,7 @@ class GPUInfo:
 
     Examples:
         Initialize GPUInfo and print status
+        >>> from ultralytics.utils.autodevice import GPUInfo
         >>> gpu_info = GPUInfo()
         >>> gpu_info.print_status()
 
@@ -51,9 +48,10 @@ class GPUInfo:
         self.gpu_stats: list[dict[str, Any]] = []
 
         try:
-            check_requirements("nvidia-ml-py>=12.0.0")
-            self.pynvml = __import__("pynvml")
-            self.pynvml.nvmlInit()
+            import pynvml  # scoped as slow import
+
+            self.pynvml = pynvml
+            pynvml.nvmlInit()
             self.nvml_available = True
             self.refresh_stats()
         except Exception as e:
@@ -135,7 +133,11 @@ class GPUInfo:
         LOGGER.info(f"{'-' * len(hdr)}\n")
 
     def select_idle_gpu(
-        self, count: int = 1, min_memory_fraction: float = 0, min_util_fraction: float = 0
+        self,
+        count: int = 1,
+        min_memory_fraction: float = 0,
+        min_util_fraction: float = 0,
+        indices: list[int] | None = None,
     ) -> list[int]:
         """Select the most idle GPUs based on utilization and free memory.
 
@@ -143,13 +145,16 @@ class GPUInfo:
             count (int): The number of idle GPUs to select.
             min_memory_fraction (float): Minimum free memory required as a fraction of total memory.
             min_util_fraction (float): Minimum free utilization rate required from 0.0 - 1.0.
+            indices (list[int] | None): Restrict selection to these GPU indices, e.g. the GPUs visible under an external
+                CUDA_VISIBLE_DEVICES restriction. None searches all GPUs.
 
         Returns:
-            (list[int]): Indices of the selected GPUs, sorted by idleness (lowest utilization first).
+            (list[int]): Indices of the selected GPUs, sorted by idleness (lowest utilization, then most free memory).
 
         Notes:
-             Returns fewer than 'count' if not enough qualify or exist.
-             Returns empty list if NVML stats are unavailable or no GPUs meet the criteria.
+            Returns fewer than 'count' if not enough qualify or exist.
+            Returns the first 'count' devices unchecked if NVML stats are unavailable, e.g. on AMD GPUs.
+            Returns empty list if no GPUs meet the criteria.
         """
         assert min_memory_fraction <= 1.0, f"min_memory_fraction must be <= 1.0, got {min_memory_fraction}"
         assert min_util_fraction <= 1.0, f"min_util_fraction must be <= 1.0, got {min_util_fraction}"
@@ -163,14 +168,17 @@ class GPUInfo:
 
         self.refresh_stats()
         if not self.gpu_stats:
-            LOGGER.warning("NVML stats unavailable.")
-            return []
+            import torch
+
+            LOGGER.warning("NVML stats unavailable, idle checks skipped.")
+            return list(range(torch.cuda.device_count()) if indices is None else indices)[:count]
 
         # Filter and sort eligible GPUs
         eligible_gpus = [
             gpu
             for gpu in self.gpu_stats
-            if gpu.get("memory_free", 0) / gpu.get("memory_total", 1) >= min_memory_fraction
+            if (indices is None or gpu["index"] in indices)
+            and gpu.get("memory_free", 0) / gpu.get("memory_total", 1) >= min_memory_fraction
             and (100 - gpu.get("utilization", 100)) >= min_util_fraction * 100
         ]
         # Random tiebreaker prevents race conditions when multiple processes start simultaneously

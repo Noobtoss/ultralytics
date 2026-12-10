@@ -1,4 +1,5 @@
 ---
+title: utils.checks API Reference
 description: Explore utility functions for Ultralytics YOLO such as checking versions, image sizes, and requirements.
 keywords: Ultralytics, YOLO, utility functions, version checks, requirements, image size
 ---
@@ -7,9 +8,17 @@ keywords: Ultralytics, YOLO, utility functions, version checks, requirements, im
 
 !!! success "Improvements"
 
-    This page is sourced from [https://github.com/ultralytics/ultralytics/blob/main/ultralytics/utils/checks.py](https://github.com/ultralytics/ultralytics/blob/main/ultralytics/utils/checks.py). Have an improvement or example to add? Open a [Pull Request](https://docs.ultralytics.com/help/contributing/) — thank you! 🙏
+    This page is sourced from [https://github.com/ultralytics/ultralytics/blob/main/ultralytics/utils/checks.py](https://github.com/ultralytics/ultralytics/blob/main/ultralytics/utils/checks.py). Have an improvement or example to add? Open a [Pull Request](https://docs.ultralytics.com/help/contributing) — thank you! 🙏
 
 <br>
+
+## ::: ultralytics.utils.checks.normalize_platform_uri
+
+<br><br><hr><br>
+
+## ::: ultralytics.utils.checks.resolve_platform_uri
+
+<br><br><hr><br>
 
 ## ::: ultralytics.utils.checks.parse_requirements
 
@@ -75,6 +84,10 @@ keywords: Ultralytics, YOLO, utility functions, version checks, requirements, im
 
 <br><br><hr><br>
 
+## ::: ultralytics.utils.checks.check_paddle
+
+<br><br><hr><br>
+
 ## ::: ultralytics.utils.checks.check_suffix
 
 <br><br><hr><br>
@@ -92,6 +105,10 @@ keywords: Ultralytics, YOLO, utility functions, version checks, requirements, im
 <br><br><hr><br>
 
 ## ::: ultralytics.utils.checks.check_yaml
+
+<br><br><hr><br>
+
+## ::: ultralytics.utils.checks.check_data_portable
 
 <br><br><hr><br>
 
@@ -128,6 +145,10 @@ keywords: Ultralytics, YOLO, utility functions, version checks, requirements, im
 <br><br><hr><br>
 
 ## ::: ultralytics.utils.checks.cuda_is_available
+
+<br><br><hr><br>
+
+## ::: ultralytics.utils.checks.rocm_is_available
 
 <br><br><hr><br>
 

@@ -6,13 +6,13 @@ import json
 from pathlib import Path
 
 from ultralytics.utils import LOGGER
+from ultralytics.utils.files import import_execstack
 
 
 def onnx2mnn(
     onnx_file: str,
     output_file: Path | str,
-    half: bool = False,
-    int8: bool = False,
+    quantize: int | str | None = None,
     metadata: dict | None = None,
     prefix: str = "",
 ) -> str:
@@ -21,8 +21,7 @@ def onnx2mnn(
     Args:
         onnx_file (str): Path to the source ONNX file.
         output_file (Path | str): Path to save the exported MNN model.
-        half (bool): Whether to enable FP16 conversion.
-        int8 (bool): Whether to enable INT8 weight quantization.
+        quantize (int | str | None): Precision scheme, e.g. 16 for FP16 or 8 for INT8 weights.
         metadata (dict | None): Optional metadata embedded via ``--bizCode``.
         prefix (str): Prefix for log messages.
 
@@ -36,7 +35,7 @@ def onnx2mnn(
     assert Path(onnx_file).exists(), f"failed to export ONNX file: {onnx_file}"
 
     check_requirements("MNN>=2.9.6")
-    import MNN
+    MNN = import_execstack("MNN", "_mnncengine*.so", "_tools*.so")
     from MNN.tools import mnnconvert
 
     LOGGER.info(f"\n{prefix} starting export with MNN {MNN.version()}...")
@@ -51,9 +50,9 @@ def onnx2mnn(
         "--bizCode",
         json.dumps(metadata or {}),
     ]
-    if int8:
+    if quantize == 8:
         mnn_args.extend(("--weightQuantBits", "8"))
-    if half:
+    if quantize == 16:
         mnn_args.append("--fp16")
     mnnconvert.convert(mnn_args)
     # Remove scratch file created during model convert optimize

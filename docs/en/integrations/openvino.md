@@ -1,20 +1,444 @@
 ---
 comments: true
-description: Learn to export YOLO26 models to OpenVINO format for up to 3x CPU speedup and hardware acceleration on Intel GPU and NPU.
-keywords: YOLO26, OpenVINO, model export, Intel, AI inference, CPU speedup, GPU acceleration, NPU, deep learning
+description: Export Ultralytics YOLO26 models to Intel OpenVINO with format=openvino. Covers FP16 and INT8 quantization with NNCF, Intel CPU, GPU, and NPU devices, and benchmarks.
+keywords: YOLO26, OpenVINO, OpenVINO export, Intel, OpenVINO IR, Intel CPU, Intel GPU, Intel NPU, INT8 quantization, NNCF, FP16, Intel Core Ultra, model deployment
 ---
 
 # Intel OpenVINO Export
 
-<img width="1024" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-ecosystem.avif" alt="OpenVINO Intel AI inference toolkit">
+[OpenVINO](https://docs.openvino.ai/) is Intel's open-source toolkit for optimizing and running AI inference. Exporting an [Ultralytics YOLO26](../models/yolo26.md) model with `format="openvino"` creates a `yolo26n_openvino_model/` directory that holds an OpenVINO IR model (`.xml` and `.bin` files) for Intel CPUs, integrated and discrete Intel GPUs, and Intel [NPUs](https://www.ultralytics.com/glossary/neural-processing-unit-npu), in FP32, FP16, or INT8 precision.
 
-In this guide, we cover exporting YOLO26 models to the [OpenVINO](https://docs.openvino.ai/) format, which can provide up to 3x [CPU](https://docs.openvino.ai/2024/openvino-workflow/running-inference/inference-devices-and-modes/cpu-device.html) speedup, as well as accelerating YOLO inference on Intel [GPU](https://docs.openvino.ai/2024/openvino-workflow/running-inference/inference-devices-and-modes/gpu-device.html) and [NPU](https://docs.openvino.ai/2024/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.html) hardware.
+## At a Glance
 
-OpenVINO, short for Open Visual Inference & [Neural Network](https://www.ultralytics.com/glossary/neural-network-nn) Optimization toolkit, is a comprehensive toolkit for optimizing and deploying AI inference models. Even though the name contains Visual, OpenVINO also supports various additional tasks including language, audio, time series, etc.
+| Property          | Details                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `format` argument | `openvino`                                                                                                                                                   |
+| Output            | `yolo26n_openvino_model/`, a directory with `yolo26n.xml`, `yolo26n.bin`, and `metadata.yaml`; `yolo26n_int8_openvino_model/` for a `quantize=8` export      |
+| Runs on           | Intel CPUs, integrated and discrete Intel GPUs, and Intel NPUs. The CPU device also runs on other x86-64 and ARM64 processors, such as AMD and Apple silicon |
+| Runtime           | [OpenVINO Runtime](https://docs.openvino.ai/2025/openvino-workflow/running-inference.html) 2024.0.0 or newer (the `openvino` Python package)                 |
+| Precision         | FP32, FP16, INT8. YOLO26n is 10.1 MB in FP32, 5.3 MB in FP16, and 3.3 MB in INT8                                                                             |
+| Export host       | Linux, macOS, or Windows. The export runs on the CPU and needs no GPU                                                                                        |
+
+!!! tip "Export in the cloud"
+
+    [Ultralytics Platform](../platform/train/models.md#export-model) can export a trained model to OpenVINO for you, so you do not need a local export environment.
+
+## Quickstart
+
+Install the Ultralytics package with the OpenVINO export dependencies:
+
+```bash
+pip install "ultralytics[export-openvino]"
+```
+
+This installs `openvino` and, on Python 3.9 or newer, `nncf` for INT8 quantization. With a plain `pip install ultralytics`, the first export installs the missing packages. The export has these version requirements:
+
+| Package    | Required version                                                           |
+| ---------- | -------------------------------------------------------------------------- |
+| `torch`    | 2.1 or newer                                                               |
+| `openvino` | 2024.0.0 or newer; 2025.2.0 or newer on macOS 15.4 and later               |
+| `nncf`     | 2.14.0 or newer, for `quantize=8` only; below 3.0.0 with PyTorch below 2.3 |
+
+For other installation methods, see the [installation guide](../quickstart.md). Then export your model and load the exported directory to run inference or validate its accuracy. The [OpenVINO on CPU course](https://academy.ultralytics.com/courses/yolo-in-production/openvino-on-cpu) walks through the same steps.
+
+!!! example "Export"
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        # Load a YOLO26 model
+        model = YOLO("yolo26n.pt")
+
+        # Export the model to OpenVINO format
+        model.export(format="openvino")  # creates 'yolo26n_openvino_model/'
+
+        # Export an INT8-quantized OpenVINO model with calibration data
+        model.export(format="openvino", quantize=8, data="coco8.yaml")  # creates 'yolo26n_int8_openvino_model/'
+        ```
+
+    === "CLI"
+
+        ```bash
+        # Export a YOLO26n PyTorch model to OpenVINO format
+        yolo export model=yolo26n.pt format=openvino # creates 'yolo26n_openvino_model/'
+
+        # Export an INT8-quantized OpenVINO model with calibration data
+        yolo export model=yolo26n.pt format=openvino quantize=8 data=coco8.yaml # creates 'yolo26n_int8_openvino_model/'
+        ```
+
+!!! example "Predict"
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        # Load the exported OpenVINO model
+        model = YOLO("yolo26n_openvino_model/")
+
+        # Run inference
+        results = model("https://ultralytics.com/images/bus.jpg")
+
+        # Run inference on the Intel GPU; use "npu" for the Intel NPU or "cpu" for the CPU
+        results = model("https://ultralytics.com/images/bus.jpg", device="xpu")
+        ```
+
+    === "CLI"
+
+        ```bash
+        # Run inference with the exported OpenVINO model
+        yolo predict model=yolo26n_openvino_model source='https://ultralytics.com/images/bus.jpg'
+
+        # Run inference on the Intel GPU; use npu for the Intel NPU or cpu for the CPU
+        yolo predict model=yolo26n_openvino_model source='https://ultralytics.com/images/bus.jpg' device=xpu
+        ```
+
+!!! example "Validate"
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        # Load the exported OpenVINO model
+        model = YOLO("yolo26n_openvino_model/")
+
+        # Validate accuracy on the COCO8 dataset
+        metrics = model.val(data="coco8.yaml")
+        ```
+
+    === "CLI"
+
+        ```bash
+        # Validate the exported OpenVINO model
+        yolo val model=yolo26n_openvino_model data=coco8.yaml
+        ```
+
+## Supported Tasks
+
+OpenVINO export supports all seven Ultralytics tasks with [YOLOv8](../models/yolov8.md), [YOLO11](../models/yolo11.md), and [YOLO26](../models/yolo26.md) models: [detection](../tasks/detect.md), [segmentation](../tasks/segment.md), [semantic segmentation](../tasks/semantic.md), [depth estimation](../tasks/depth.md), [classification](../tasks/classify.md), [pose estimation](../tasks/pose.md), and [OBB](../tasks/obb.md). Semantic segmentation and depth estimation are available only with YOLO26, the only family that ships those heads.
+
+## Export Arguments
+
+| Argument   | Type                      | Default      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `format`   | `str`                     | `'openvino'` | Target format for the exported model, defining compatibility with various deployment environments.                                                                                                                                                                                                                                                                                                                                                                 |
+| `imgsz`    | `int` or `tuple`          | `640`        | Image size of the model input: an integer for square images or a tuple `(height, width)`. When not passed, the export uses the size the checkpoint was trained at. The official YOLO26 checkpoints use `640` for detect, segment, pose, and semantic models pretrained on ADE20K, `1024` for OBB and semantic models pretrained on Cityscapes, `768` for depth, and `224` for classify.                                                                            |
+| `quantize` | `int` or `str`            | `None`       | Quantization precision: `16` (FP16: weights are stored in half precision, inputs and outputs stay FP32) or `8` (INT8 post-training quantization with NNCF using calibration images from `data`, written to an `_int8_openvino_model/` directory); `32`/unset is FP32. A checkpoint trained with `quantize=8` cannot be exported to OpenVINO, see [Limitations and Troubleshooting](#limitations-and-troubleshooting). Replaces the deprecated `half`/`int8` flags. |
+| `data`     | `str`                     | `None`       | Dataset YAML used for INT8 calibration; classification instead takes a dataset directory or a built-in dataset name. Calibration uses the `val` split unless `split` is set. If omitted with `quantize=8`, Ultralytics uses the small default dataset for the model task, such as `coco8.yaml` for detection.                                                                                                                                                      |
+| `fraction` | `float`, `int`, or `list` | `1.0`        | Calibration subset as a ratio, image count, or `[train, val, test]` ratios/counts. Two-item lists leave `test` full, while `0` skips it.                                                                                                                                                                                                                                                                                                                           |
+| `dynamic`  | `bool`                    | `False`      | Makes the batch, height, and width of the input dynamic, so one model accepts different batch sizes and image sizes. On an Intel NPU a dynamic model still runs at the export `imgsz`, see [Deploy](#deploy).                                                                                                                                                                                                                                                      |
+| `nms`      | `bool`, optional          | `None`       | Select raw output (`None`, default), embedded NMS (`True`), or the NMS-free head (`False`). See [output format](#output-format).                                                                                                                                                                                                                                                                                                                                   |
+| `batch`    | `int`                     | `1`          | Batch size of the exported model. A static export has this batch size fixed in the input shape. Also the batch size used for INT8 calibration.                                                                                                                                                                                                                                                                                                                     |
+| `device`   | `str`                     | `None`       | The export always runs on the CPU. With `quantize=8`, `device=npu` selects symmetric INT8 activations for YOLO detect, segment, pose, and OBB models, which run up to 2x faster on Intel NPUs.                                                                                                                                                                                                                                                                     |
+
+For the arguments shared by all formats, see the [Export mode documentation](../modes/export.md).
+
+### INT8 Quantization
+
+`quantize=8` applies post-training [quantization](https://www.ultralytics.com/glossary/model-quantization) with [NNCF](https://github.com/openvinotoolkit/nncf): the export runs calibration images through the model and stores weights and activations as 8-bit integers where it can.
+
+- **Calibration data**: the export calibrates on every full batch of the `val` split of `data`, or of the split you set with `split`. Use `fraction` to limit the number of images. The export warns below 300 images.
+- **Detection and depth heads**: for models with a YOLO detection head (detect, segment, pose, and OBB) and for [RT-DETR](../models/rtdetr.md), the operations that decode the head outputs (reshape, concatenation, box decoding, and DFL) and all sigmoid operations stay in floating point, while the convolutions of the head are quantized. For depth models the operations of the head outside its convolutions stay in floating point: the upsampling and additions of the decoder, the clamp, `exp`, and the final resize, because one INT8 scale on them caps the predicted depth at the range of the calibration images. Classification and semantic segmentation models have no excluded operations.
+- **Inputs and outputs**: an INT8 model keeps the `float32` input and outputs of the FP32 model, so inference code written for the FP32 model runs it unchanged.
+- **Intel NPU**: add `device=npu` to an INT8 export that you plan to run on an Intel NPU. It switches YOLO detect, segment, pose, and OBB models from asymmetric to symmetric activation quantization.
+
+!!! example
+
+    === "Python"
+
+        ```python
+        from ultralytics import YOLO
+
+        model = YOLO("yolo26n.pt")
+
+        # Calibrate on 10% of the COCO validation images (500 images); replace coco.yaml with your own dataset
+        model.export(format="openvino", quantize=8, data="coco.yaml", fraction=0.1)
+
+        # Load the exported INT8 model and run inference
+        model = YOLO("yolo26n_int8_openvino_model/")
+        results = model("https://ultralytics.com/images/bus.jpg")
+        ```
+
+    === "CLI"
+
+        ```bash
+        # Calibrate on 10% of the COCO validation images (500 images); replace coco.yaml with your own dataset
+        yolo export model=yolo26n.pt format=openvino quantize=8 data=coco.yaml fraction=0.1 # creates 'yolo26n_int8_openvino_model/'
+
+        # Run inference with the exported INT8 model
+        yolo predict model=yolo26n_int8_openvino_model source='https://ultralytics.com/images/bus.jpg'
+        ```
+
+In the [benchmarks](#openvino-yolo26-benchmarks), INT8 models ran 1.02 to 1.33 times faster than FP32 on a server CPU and lost 0.5 to 0.9 mAP on COCO val2017. On Intel Core Ultra CPUs INT8 ran 1.2 to 3.8 times faster than FP32. Validate an INT8 model on your own data before you deploy it.
+
+## Output Format
+
+The export writes one directory with three files:
+
+| File            | Contents                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `yolo26n.xml`   | The network graph in OpenVINO IR format                                                                                  |
+| `yolo26n.bin`   | The weights                                                                                                              |
+| `metadata.yaml` | Class names, task, image size, batch size, stride, and export arguments, which Ultralytics reads when it loads the model |
+
+The model takes one input with shape `(batch, 3, height, width)`, RGB and scaled to 0-1. The input and the outputs are `float32` in FP32, FP16, and INT8 models, except the semantic segmentation output, a `uint8` class map (`int32` for models with more than 256 classes). The tensors do not carry the `images` and `output0` names of the ONNX export, so address the input and the outputs by index in your own code.
+
+The output shapes are the same as for the ONNX export and depend on the task and the `nms` argument: a YOLO26n detection model exported at `imgsz=640` returns `(1, 84, 8400)` with the default `nms=None` and `(1, 1000, 6)` with `nms=False` or `nms=True`. See the [ONNX output format](onnx.md#output-format) for the shapes and contents of every task. With `nms=True`, the confidence threshold `conf` (default `0.25`), the IoU threshold `iou`, `agnostic_nms`, and `max_det` are fixed in the graph at export. A lower `conf` at prediction or validation time cannot bring back detections the graph already removed, so export again to change these values.
+
+## Deploy
+
+`YOLO("yolo26n_openvino_model/")` runs the model with the OpenVINO Runtime and maps the `device` argument onto an OpenVINO device:
+
+| `device`         | OpenVINO device                                                                                                                                                                                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unset            | `AUTO`, which lets OpenVINO choose between the CPU and Intel GPUs (its default priority list [excludes the NPU](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes/auto-device-selection.html)), or `CPU` when the CPU is the only device OpenVINO finds |
+| `cpu`            | `CPU`                                                                                                                                                                                                                                                                                               |
+| `xpu` or `xpu:0` | `GPU` or `GPU.0`, the Intel integrated or discrete GPU. `xpu:1` selects `GPU.1` on a machine with two Intel GPUs                                                                                                                                                                                    |
+| `npu`            | `NPU`, the neural processing unit of Intel Core Ultra processors                                                                                                                                                                                                                                    |
+
+Other values, such as `0` or `mps`, are handled like an unset `device`. The older `intel:cpu`, `intel:gpu`, and `intel:npu` names still work and log a deprecation warning. The [inference devices table](../modes/predict.md#inference-devices) compares these names across formats. The log line `Using OpenVINO LATENCY mode for batch=1 inference on CPU...` names the device that OpenVINO reports when the model loads. With `AUTO` this can be the CPU while an Intel GPU is still compiling the model, so set `device` to be sure. For a `.pt` model, `device="xpu"` selects the PyTorch Intel GPU backend instead, which is also the device for [training on Intel GPUs](../modes/train.md#multi-gpu-training), and `device="npu"` selects a Huawei Ascend NPU, not the Intel NPU.
+
+The behavior at inference time depends on how the model was exported:
+
+- **Static export (default)**: the model always runs at its export `imgsz` and `batch`, which Ultralytics reads from `metadata.yaml`. An `imgsz` passed to `predict` is ignored. Larger batches are split into chunks of the export batch size and smaller ones are padded, so any number of images works.
+- **Dynamic export (`dynamic=True`)**: `predict` accepts different batch sizes and every `imgsz` that is a multiple of the model stride. Intel NPUs and INT8 models on Intel AMX CPUs are exceptions, see [Limitations and Troubleshooting](#limitations-and-troubleshooting).
+- **Latency mode**: Ultralytics compiles the model with the OpenVINO `LATENCY` performance hint and runs inference synchronously. To serve many parallel requests with the `THROUGHPUT` hint, use the OpenVINO Runtime API as shown in the [latency and throughput guide](../guides/optimizing-openvino-latency-vs-throughput-modes.md).
+- **Intel NPU**: Ultralytics compiles the model for batch size 1 on an NPU and splits larger batches into single images. A dynamic export is fixed to its export `imgsz` on an NPU.
+
+### Run with the OpenVINO Runtime API
+
+To run the model outside the Ultralytics package, load the `.xml` file with the `openvino` package. The model expects a preprocessed image and returns the raw outputs described in [Output Format](#output-format), so letterboxing and, for a default export, NMS are up to your code:
+
+```python
+# Export first: yolo export model=yolo26n.pt format=openvino nms=False
+import numpy as np
+import openvino as ov
+import yaml
+
+core = ov.Core()
+model = core.read_model("yolo26n_openvino_model/yolo26n.xml")
+compiled = core.compile_model(model, "AUTO")  # or "CPU", "GPU", "NPU"
+
+image = np.zeros((1, 3, 640, 640), dtype=np.float32)  # your preprocessed image: RGB, NCHW, 0-1
+detections = compiled(image)[0][0]  # first output, first image: shape (1000, 6)
+detections = detections[detections[:, 4] > 0.25]  # keep rows above the confidence threshold
+
+with open("yolo26n_openvino_model/metadata.yaml") as f:
+    names = yaml.safe_load(f)["names"]  # {0: 'person', 1: 'bicycle', ...}
+```
+
+### Deployment Guides
+
+- **[OpenVINO latency and throughput modes](../guides/optimizing-openvino-latency-vs-throughput-modes.md)**: choose between the lowest latency for one stream and the highest throughput for many.
+- **[Intel DL Streamer](../guides/dlstreamer-intel.md)**: run exported models in GStreamer video analytics pipelines on Intel CPUs, GPUs, and NPUs, including multi-stream setups.
+- **[OpenVINO inference devices](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes.html)**: the [CPU](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes/cpu-device.html), [GPU](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes/gpu-device.html), and [NPU](https://docs.openvino.ai/2025/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.html) devices and the `AUTO` mode in the OpenVINO documentation.
+- **[OpenVINO notebooks](https://github.com/openvinotoolkit/openvino_notebooks)**: Intel's tutorial notebooks, including [YOLO26 optimization](https://github.com/openvinotoolkit/openvino_notebooks/tree/latest/notebooks/yolov26-optimization).
+
+## Limitations and Troubleshooting
+
+- **PyTorch version**: the export fails with `OpenVINO export requires torch>=2.1` on older PyTorch versions.
+- **macOS 15.4 and later**: OpenVINO 2025.1.0 and older fail on these macOS versions, so the export requires `openvino>=2025.2.0` there and updates an older package.
+- **Checkpoints trained with `quantize=8`**: a checkpoint fine-tuned with [quantization-aware training](../modes/export.md#quantization-aware-training) fails with `format='openvino' cannot export a QAT model: its Q/DQ ranges are only read by the 'onnx' and 'engine' backends`. Export the checkpoint you started the fine-tuning from with `quantize=8` instead, or export the fine-tuned checkpoint to [ONNX](onnx.md) or [TensorRT](tensorrt.md).
+- **INT8 export without `data`**: the export logs `INT8 export requires a missing 'data' arg for calibration. Using default 'data=coco8.yaml'.` and calibrates on the small default dataset for the task. Pass `data` with images that represent your deployment data.
+- **INT8 calibration size**: the export logs `>300 images recommended for INT8 calibration, found 4 images.` when the calibration split has fewer than 300 images. `coco8.yaml` has only 4 validation images, which is enough to test the export but not to calibrate a model for deployment.
+- **Output directory**: every export of one checkpoint other than INT8 writes the same `yolo26n_openvino_model/` directory, whatever its `quantize`, `imgsz`, `dynamic`, `nms`, or `batch`, so the later export replaces the earlier one. All INT8 exports, with or without `device=npu`, share `yolo26n_int8_openvino_model/`.
+- **Device not available**: when the requested device is missing, Ultralytics logs `OpenVINO device 'GPU' not available. Using 'AUTO' instead.` (or `Using 'CPU' instead.` on a machine where OpenVINO finds only the CPU) and continues on that device. Check that your processor is [supported by OpenVINO](https://docs.openvino.ai/2025/about-openvino/release-notes-openvino/system-requirements.html) and install the Intel [GPU](https://docs.openvino.ai/2025/get-started/install-openvino/configurations/configurations-intel-gpu.html) or [NPU](https://docs.openvino.ai/2025/get-started/install-openvino/configurations/configurations-intel-npu.html) driver.
+- **Intel NPU**: Ultralytics runs an NPU at batch size 1 with fixed input shapes, see [Deploy](#deploy). Pass `device=npu` to use it: an unset `device` does not select the NPU.
+- **Dynamic shapes with NMS**: an export with `dynamic=True` and `nms=True` logs `'dynamic=True' export requires a maximum batch size, e.g. 'batch=16'.` when `batch` is left at `1`. Ultralytics runs larger batches in chunks of the export `batch`.
+- **Dynamic INT8 models on Intel AMX CPUs**: on Linux with a CPU that supports AMX (Intel Sapphire Rapids and newer), Ultralytics runs a dynamic INT8 model on the `CPU` or `AUTO` device at its export `imgsz`, as it does a static model: an `imgsz` passed to `predict` or `val` is ignored, and `val` uses the export `batch`. `predict` still accepts other batch sizes and compiles the model again for each new batch size, so the first inference at a new batch size is slower.
+- **Windows**: on Windows, Ultralytics sets the CPU inference precision hint to FP32, which stops OpenVINO from using lower-precision floating-point kernels (INT8 models still run in INT8), and limits oneDNN to instruction sets below AMX. Set the `ONEDNN_MAX_CPU_ISA` environment variable before you load the model to use a different limit.
+- **ARM64**: on Linux, and on any ARM64 system, such as Apple silicon, for models exported with `nms=True`, Ultralytics runs the `CPU` device in the OpenVINO accuracy execution mode with FP32 inference precision. OpenVINO otherwise computes in FP16 on ARM64 CPUs, which lets duplicate boxes of one class through the embedded NMS.
+- **Embedded NMS**: `nms=True` raises `'nms=True' is not valid for classification models.` for classification, and is ignored with a warning for semantic segmentation and depth estimation models (`'nms=True' is not valid for semantic models. Forcing 'nms=None'.`) and for RT-DETR models (`'nms=True' is not available for end2end models or non-YOLO heads. Forcing 'nms=None'.`).
+- **NMS-free head**: `nms=False` needs a model with an NMS-free head, such as YOLO26 or YOLOv10. For other models, for example YOLO11, the export warns `This model has no one-to-one head; using one-to-many outputs.` and writes the raw `(1, 84, 8400)` output.
+
+For other errors, see the [Common Issues guide](../guides/yolo-common-issues.md).
+
+## OpenVINO YOLO26 Benchmarks
+
+The tables below compare PyTorch with FP32, FP16, and INT8 OpenVINO models of every YOLO26 detection model. The first set was measured on a server CPU with COCO val2017 accuracy, and the second set on three Intel Core Ultra processors with their CPU and GPU, and the NPU of two of them. The [YOLO26 model page](../models/yolo26.md) lists the accuracy, CPU ONNX speed, and T4 TensorRT speed of every model.
+
+### FP32, FP16, and INT8 on a Server CPU
+
+All values in this section were measured on the CPU of one server with two **AMD EPYC 9655** 96-core processors, not on an Intel CPU. PyTorch ran on 8 threads and OpenVINO on 96 threads, the defaults that Ultralytics and OpenVINO chose on that server, so the PyTorch and OpenVINO columns differ in thread count as well as in runtime. PyTorch also validated with rectangular inference, each image padded to a rectangle that follows its aspect ratio (512x672 for a 480x640 image), while the static OpenVINO models always ran at 640x640.
+
+=== "Latency"
+
+    Milliseconds per image, lower is better. The fastest format for each model is in bold.
+
+    | Model   | `imgsz` | PyTorch | OpenVINO FP32 | OpenVINO FP16 | OpenVINO INT8 |
+    | ------- | ------- | ------- | ------------- | ------------- | ------------- |
+    | YOLO26n | 640     | 13.31   | 3.41          | **3.33**      | 3.35          |
+    | YOLO26s | 640     | 24.28   | 5.18          | 5.18          | **4.51**      |
+    | YOLO26m | 640     | 49.94   | 8.39          | 8.34          | **6.60**      |
+    | YOLO26l | 640     | 63.75   | 10.92         | 11.05         | **8.94**      |
+    | YOLO26x | 640     | 115.11  | 17.12         | 17.16         | **12.83**     |
+
+=== "Accuracy"
+
+    mAP<sup>val</sup> 50-95 on COCO val2017, higher is better.
+
+    | Model   | PyTorch | OpenVINO FP32 | OpenVINO FP16 | OpenVINO INT8 |
+    | ------- | ------- | ------------- | ------------- | ------------- |
+    | YOLO26n | 40.8    | 40.9          | 40.9          | 40.3          |
+    | YOLO26s | 48.6    | 48.5          | 48.6          | 47.6          |
+    | YOLO26m | 53.1    | 53.2          | 53.2          | 52.3          |
+    | YOLO26l | 55.0    | 54.9          | 54.9          | 54.2          |
+    | YOLO26x | 57.4    | 57.4          | 57.5          | 56.9          |
+
+=== "Size"
+
+    Size in MB. The smallest exported model for each model is in bold.
+
+    | Model   | PyTorch | OpenVINO FP32 | OpenVINO FP16 | OpenVINO INT8 |
+    | ------- | ------- | ------------- | ------------- | ------------- |
+    | YOLO26n | 5.5     | 10.1          | 5.3           | **3.3**       |
+    | YOLO26s | 20.4    | 38.4          | 19.5          | **10.5**      |
+    | YOLO26m | 44.3    | 82.1          | 41.4          | **21.5**      |
+    | YOLO26l | 53.2    | 99.9          | 50.4          | **26.4**      |
+    | YOLO26x | 118.7   | 223.6         | 112.3         | **57.4**      |
+
+**YOLO26n on the same 8 CPUs** (PyTorch and OpenVINO both pinned to CPUs 0-7 of that server with `taskset`):
+
+| Metric                  | PyTorch | OpenVINO FP32 | OpenVINO FP16 | OpenVINO INT8 |
+| ----------------------- | ------- | ------------- | ------------- | ------------- |
+| Latency (ms/image)      | 9.28    | 7.13          | 7.14          | 6.71          |
+| mAP<sup>val</sup> 50-95 | 40.8    | 40.9          | 40.9          | 40.3          |
+
+- **OpenVINO FP32** ran 3.9 to 6.7 times faster than PyTorch with the default thread counts above, at the same accuracy within 0.1 mAP. With both pinned to the same 8 CPUs, where PyTorch itself ran faster than with the default setup, OpenVINO FP32 ran YOLO26n 1.3 times faster than PyTorch and INT8 1.06 times faster than FP32.
+- **FP16** halved the model size within 0.1 mAP of FP32, at the FP32 latency (within 3%).
+- **INT8** ran 1.02 to 1.33 times faster than FP32, made the model 3.1 to 3.9 times smaller, and lost 0.5 to 0.9 mAP.
+
+Measured with `ultralytics` 8.4.212, OpenVINO 2026.4.1, NNCF 3.4.0, and PyTorch 2.15.0 at `batch=1`. Latency is the inference stage that `val` reports and does not include preprocessing or postprocessing. PyTorch, FP32, and FP16 values are the mean of three runs, which differed by up to 26% for PyTorch and 6% for OpenVINO. INT8 models were calibrated on 591 COCO train2017 images (`split=train fraction=0.005`) and built three times; INT8 values are the mean of the three builds. The 8-CPU table uses one INT8 build run three times.
+
+### Intel Core Ultra CPU, GPU, and NPU
+
+These tables were measured on three Intel Core Ultra processors with `openvino` 2026.2.1 in [benchmark mode](../modes/benchmark.md): `model.benchmark(data="coco128.yaml", format="openvino", device=...)`, with `device` set to `cpu`, `xpu`, or `npu`. Accuracy is mAP50-95 on the 128-image COCO128 dataset, so it is not comparable with the COCO val2017 values above. PyTorch ran on the CPU of the same processor. The NPU was measured on the X7 358H and the 258V; the 155H tables cover the CPU and GPU only. The `ultralytics` version, operating system, and driver versions of these runs were not recorded. Latency here is the inference stage of COCO128 validation, so it is not comparable with the [LiteRT Intel Core Ultra X7 358H](litert.md#intel-core-ultra-x7-358h) table, which times whole `predict()` calls on one image.
+
+#### Intel Core Ultra X7 358H
+
+The [Intel Core Ultra X7 358H](https://www.ultralytics.com/blog/accelerating-ultralytics-yolo26-with-openvino-on-intel-core-ultra-series-3-panther-lake) (Panther Lake) combines CPU cores, an integrated Intel Arc GPU, and an Intel AI Boost NPU.
+
+=== "Latency"
+
+    Milliseconds per image, lower is better. The fastest column for each model is in bold.
+
+    | Model   | PyTorch CPU | CPU FP32 | CPU FP16 | CPU INT8 | GPU FP32 | GPU FP16 | GPU INT8 | NPU FP32 | NPU FP16 | NPU INT8 |
+    | ------- | ----------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- |
+    | YOLO26n | 29.28       | 14.35    | 14.23    | 9.99     | 4.09     | **4.03** | 4.24     | 7.68     | 7.71     | 8.60     |
+    | YOLO26s | 59.32       | 35.03    | 33.55    | 16.68    | 5.08     | 5.14     | **4.47** | 9.89     | 9.94     | 10.69    |
+    | YOLO26m | 143.21      | 90.53    | 88.82    | 33.33    | 7.10     | 7.06     | **5.61** | 13.02    | 13.13    | 14.84    |
+    | YOLO26l | 181.16      | 112.83   | 111.31   | 43.27    | 8.45     | 8.49     | **6.25** | 14.53    | 14.55    | 15.64    |
+    | YOLO26x | 379.75      | 241.21   | 236.87   | 78.92    | 13.03    | 12.98    | **8.74** | 23.48    | 23.41    | 21.56    |
+
+=== "Accuracy"
+
+    mAP50-95 on COCO128, higher is better.
+
+    | Model   | PyTorch CPU | CPU FP32 | CPU FP16 | CPU INT8 | GPU FP32 | GPU FP16 | GPU INT8 | NPU FP32 | NPU FP16 | NPU INT8 |
+    | ------- | ----------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- |
+    | YOLO26n | 0.4765      | 0.4734   | 0.4771   | 0.4720   | 0.4762   | 0.4762   | 0.4634   | 0.4751   | 0.4762   | 0.4731   |
+    | YOLO26s | 0.5703      | 0.5632   | 0.5630   | 0.5513   | 0.5616   | 0.5616   | 0.5462   | 0.5615   | 0.5615   | 0.5469   |
+    | YOLO26m | 0.6196      | 0.6191   | 0.6180   | 0.6046   | 0.6166   | 0.6166   | 0.6055   | 0.6168   | 0.6166   | 0.6039   |
+    | YOLO26l | 0.6215      | 0.6206   | 0.6210   | 0.5974   | 0.6205   | 0.6205   | 0.5938   | 0.6201   | 0.6205   | 0.5976   |
+    | YOLO26x | 0.6512      | 0.6552   | 0.6552   | 0.6365   | 0.6568   | 0.6568   | 0.6385   | 0.6563   | 0.6561   | 0.6413   |
+
+=== "Charts"
+
+    <img width="800" src="https://cdn.ul.run/i/0e59bd9390255fd2bca31c34193b1442.avif" alt="YOLO26 OpenVINO benchmarks on the Intel Core Ultra X7 358H Panther Lake CPU">
+
+    <img width="800" src="https://cdn.ul.run/i/77186d2ff07d47c8d926468ebdecf8e1.avif" alt="YOLO26 OpenVINO benchmarks on the Intel Core Ultra X7 358H integrated Arc GPU">
+
+    <img width="800" src="https://cdn.ul.run/i/755a0515d5283c2e1227fe177d2d1981.avif" alt="YOLO26 OpenVINO benchmarks on the Intel Core Ultra X7 358H AI Boost NPU">
+
+#### Earlier Intel Core Ultra Processors
+
+??? abstract "Intel Core Ultra 7 258V (Lunar Lake)"
+
+    === "Latency"
+
+        Milliseconds per image, lower is better. The fastest column for each model is in bold.
+
+        | Model   | PyTorch CPU | CPU FP32 | CPU FP16 | CPU INT8 | GPU FP32 | GPU FP16 | GPU INT8  | NPU FP32 | NPU FP16 | NPU INT8 |
+        | ------- | ----------- | -------- | -------- | -------- | -------- | -------- | --------- | -------- | -------- | -------- |
+        | YOLO26n | 27.33       | 16.84    | 16.73    | 8.62     | **3.33** | 3.34     | 3.46      | 23.71    | 23.70    | 23.96    |
+        | YOLO26s | 60.20       | 54.71    | 54.45    | 20.19    | 4.66     | 4.65     | **3.99**  | 26.62    | 26.62    | 25.89    |
+        | YOLO26m | 152.87      | 178.59   | 179.25   | 53.07    | 9.03     | 8.98     | **5.70**  | 32.94    | 33.01    | 30.95    |
+        | YOLO26l | 201.57      | 238.15   | 233.70   | 67.73    | 11.32    | 11.36    | **7.45**  | 36.02    | 35.77    | 32.64    |
+        | YOLO26x | 431.04      | 567.22   | 561.39   | 151.11   | 19.08    | 19.63    | **13.69** | 49.64    | 49.69    | 41.75    |
+
+    === "Accuracy"
+
+        mAP50-95 on COCO128, higher is better.
+
+        | Model   | PyTorch CPU | CPU FP32 | CPU FP16 | CPU INT8 | GPU FP32 | GPU FP16 | GPU INT8 | NPU FP32 | NPU FP16 | NPU INT8 |
+        | ------- | ----------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- | -------- |
+        | YOLO26n | 0.4765      | 0.4734   | 0.4771   | 0.4720   | 0.4764   | 0.4764   | 0.4634   | 0.4724   | 0.4760   | 0.4615   |
+        | YOLO26s | 0.5703      | 0.5632   | 0.5630   | 0.5513   | 0.5616   | 0.5616   | 0.5462   | 0.5618   | 0.5616   | 0.5497   |
+        | YOLO26m | 0.6196      | 0.6191   | 0.6180   | 0.6046   | 0.6168   | 0.6168   | 0.6055   | 0.6165   | 0.6165   | 0.6042   |
+        | YOLO26l | 0.6215      | 0.6206   | 0.6210   | 0.5974   | 0.6203   | 0.6203   | 0.5938   | 0.6200   | 0.6198   | 0.6009   |
+        | YOLO26x | 0.6512      | 0.6552   | 0.6552   | 0.6365   | 0.6568   | 0.6568   | 0.6385   | 0.6563   | 0.6563   | 0.6399   |
+
+    === "Charts"
+
+        <img width="800" src="https://cdn.ul.run/i/070db9675dfee5a2662aa09f0ba42c33.avif" alt="YOLO26 OpenVINO benchmarks on the Intel Core Ultra 7 258V Lunar Lake CPU">
+
+        <img width="800" src="https://cdn.ul.run/i/49405e2a81ee5cedcb04c0cb1751bed9.avif" alt="YOLO26 OpenVINO benchmarks on the Intel Core Ultra 7 258V integrated Arc GPU">
+
+        <img width="800" src="https://cdn.ul.run/i/ed172cc0d4eff0c333c3cdd584600c3d.avif" alt="YOLO26 OpenVINO benchmarks on the Intel Core Ultra 7 258V AI Boost NPU">
+
+??? abstract "Intel Core Ultra 7 155H (Meteor Lake)"
+
+    === "Latency"
+
+        Milliseconds per image, lower is better. The fastest column for each model is in bold.
+
+        | Model   | PyTorch CPU | CPU FP32 | CPU FP16 | CPU INT8 | GPU FP32 | GPU FP16 | GPU INT8  |
+        | ------- | ----------- | -------- | -------- | -------- | -------- | -------- | --------- |
+        | YOLO26n | 33.19       | 13.43    | 13.20    | 11.40    | 9.13     | 9.07     | **5.79**  |
+        | YOLO26s | 70.92       | 36.16    | 36.07    | 15.54    | 16.37    | 16.65    | **9.27**  |
+        | YOLO26m | 192.45      | 102.52   | 101.88   | 35.72    | 34.47    | 35.71    | **15.46** |
+        | YOLO26l | 239.19      | 129.24   | 128.50   | 45.38    | 43.24    | 43.40    | **19.72** |
+        | YOLO26x | 511.89      | 293.40   | 296.48   | 85.24    | 79.49    | 79.45    | **34.66** |
+
+    === "Accuracy"
+
+        mAP50-95 on COCO128, higher is better.
+
+        | Model   | PyTorch CPU | CPU FP32 | CPU FP16 | CPU INT8 | GPU FP32 | GPU FP16 | GPU INT8 |
+        | ------- | ----------- | -------- | -------- | -------- | -------- | -------- | -------- |
+        | YOLO26n | 0.4765      | 0.4734   | 0.4771   | 0.4611   | 0.4758   | 0.4758   | 0.4573   |
+        | YOLO26s | 0.5703      | 0.5632   | 0.5630   | 0.5471   | 0.5616   | 0.5616   | 0.5450   |
+        | YOLO26m | 0.6196      | 0.6191   | 0.6180   | 0.6025   | 0.6167   | 0.6167   | 0.6039   |
+        | YOLO26l | 0.6215      | 0.6206   | 0.6210   | 0.5984   | 0.6210   | 0.6210   | 0.5999   |
+        | YOLO26x | 0.6512      | 0.6552   | 0.6552   | 0.6418   | 0.6552   | 0.6552   | 0.6420   |
+
+    === "Charts"
+
+        <img width="800" src="https://cdn.ul.run/i/9fc9ef5ec0d44f4405819edff62c1672.avif" alt="YOLO26 OpenVINO benchmarks on the Intel Core Ultra 7 155H Meteor Lake CPU">
+
+        <img width="800" src="https://cdn.ul.run/i/532d3bb375fcadaab3e1d13526f4638e.avif" alt="YOLO26 OpenVINO benchmarks on the Intel Core Ultra 7 155H integrated Arc GPU">
+
+Across the three processors:
+
+- **CPU**: INT8 ran 1.2 to 3.8 times faster than FP32 and 2.9 to 6.0 times faster than PyTorch. FP32 ran 1.6 to 2.5 times faster than PyTorch on the X7 358H and the 155H, but slower than PyTorch for YOLO26m, YOLO26l, and YOLO26x on the 258V.
+- **GPU**: the integrated GPU ran FP32 models 3.6 to 29.1 times faster than PyTorch on the CPU. INT8 was faster than FP32 for every model except YOLO26n on the X7 358H and the 258V, by up to 2.3 times.
+- **NPU** (X7 358H and 258V): FP32 models ran 1.2 to 16.2 times faster than PyTorch on the CPU, and INT8 ran 0.88 to 1.19 times as fast as FP32. These INT8 models were exported before `device=npu` selected symmetric activations, so the tables do not show the NPU-tuned INT8 export.
+- **FP16** latency was within 5% of FP32 on every device, and INT8 lost 0.1 to 2.7 points of mAP50-95.
+
+## About OpenVINO
+
+OpenVINO, short for Open Visual Inference and [Neural Network](https://www.ultralytics.com/glossary/neural-network-nn) Optimization, converts models from frameworks such as [PyTorch](https://www.ultralytics.com/glossary/pytorch) into its IR format and runs them through one API on Intel CPUs, GPUs, and NPUs. For the full reference, see the [OpenVINO documentation](https://docs.openvino.ai/).
+
+<p align="center">
+  <img width="100%" src="https://cdn.ul.run/i/c3120a6b5d08e902d20cc1447249c1ac.avif" alt="OpenVINO Intel AI inference toolkit">
+</p>
 
 <p align="center">
   <br>
-  <iframe loading="lazy" width="720" height="405" src="https://www.youtube.com/embed/AvFh-oTGDaw"
+  <iframe loading="lazy" width="720" height="405" src="https://www.youtube.com/embed/rMllxg8ZLs8"
     title="YouTube video player" frameborder="0"
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
     allowfullscreen>
@@ -23,550 +447,45 @@ OpenVINO, short for Open Visual Inference & [Neural Network](https://www.ultraly
   <strong>Watch:</strong> How to Export Ultralytics YOLO26 to Intel OpenVINO Format for Faster Inference 🚀
 </p>
 
-## Usage Examples
-
-Export a YOLO26n model to OpenVINO format and run inference with the exported model.
-
-!!! example
-
-    === "Python"
-
-        ```python
-        from ultralytics import YOLO
-
-        # Load a YOLO26n PyTorch model
-        model = YOLO("yolo26n.pt")
-
-        # Export the model
-        model.export(format="openvino")  # creates 'yolo26n_openvino_model/'
-
-        # Load the exported OpenVINO model
-        ov_model = YOLO("yolo26n_openvino_model/")
-
-        # Run inference
-        results = ov_model("https://ultralytics.com/images/bus.jpg")
-
-        # Run inference with specified device, available devices: ["intel:gpu", "intel:npu", "intel:cpu"]
-        results = ov_model("https://ultralytics.com/images/bus.jpg", device="intel:gpu")
-        ```
-
-    === "CLI"
-
-        ```bash
-        # Export a YOLO26n PyTorch model to OpenVINO format
-        yolo export model=yolo26n.pt format=openvino # creates 'yolo26n_openvino_model/'
-
-        # Run inference with the exported model
-        yolo predict model=yolo26n_openvino_model source='https://ultralytics.com/images/bus.jpg'
-
-        # Run inference with specified device, available devices: ["intel:gpu", "intel:npu", "intel:cpu"]
-        yolo predict model=yolo26n_openvino_model source='https://ultralytics.com/images/bus.jpg' device="intel:gpu"
-        ```
-
-## Export Arguments
-
-| Argument   | Type             | Default        | Description                                                                                                                                                                                                                                                      |
-| ---------- | ---------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`   | `str`            | `'openvino'`   | Target format for the exported model, defining compatibility with various deployment environments.                                                                                                                                                               |
-| `imgsz`    | `int` or `tuple` | `640`          | Desired image size for the model input. Can be an integer for square images or a tuple `(height, width)` for specific dimensions.                                                                                                                                |
-| `half`     | `bool`           | `False`        | Enables FP16 (half-precision) quantization, reducing model size and potentially speeding up inference on supported hardware.                                                                                                                                     |
-| `int8`     | `bool`           | `False`        | Activates INT8 quantization, further compressing the model and speeding up inference with minimal [accuracy](https://www.ultralytics.com/glossary/accuracy) loss, primarily for edge devices.                                                                    |
-| `dynamic`  | `bool`           | `False`        | Allows dynamic input sizes, enhancing flexibility in handling varying image dimensions.                                                                                                                                                                          |
-| `nms`      | `bool`           | `False`        | Adds Non-Maximum Suppression (NMS), essential for accurate and efficient detection post-processing.                                                                                                                                                              |
-| `batch`    | `int`            | `1`            | Specifies export model batch inference size or the max number of images the exported model will process concurrently in `predict` mode.                                                                                                                          |
-| `data`     | `str`            | `'coco8.yaml'` | Path to the [dataset](https://docs.ultralytics.com/datasets/) configuration file (default: `coco8.yaml`), essential for quantization.                                                                                                                            |
-| `fraction` | `float`          | `1.0`          | Specifies the fraction of the dataset to use for INT8 quantization calibration. Allows for calibrating on a subset of the full dataset, useful for experiments or when resources are limited. If not specified with INT8 enabled, the full dataset will be used. |
-
-For more details about the export process, visit the [Ultralytics documentation page on exporting](../modes/export.md).
-
-!!! warning
-
-    OpenVINO™ is compatible with most Intel® processors but to ensure optimal performance:
-
-    1. Verify OpenVINO™ support
-        Check whether your Intel® chip is officially supported by OpenVINO™ using [Intel's compatibility list](https://docs.openvino.ai/2025/about-openvino/release-notes-openvino/system-requirements.html).
-
-    2. Identify your accelerator
-        Determine if your processor includes an integrated NPU (Neural Processing Unit) or GPU (integrated GPU) by consulting [Intel's hardware guide](https://www.intel.com/content/www/us/en/support/articles/000097597/processors.html).
-
-    3. Install the latest drivers
-        If your chip supports an NPU or GPU but OpenVINO™ isn't detecting it, you may need to install or update the associated drivers. Follow the [driver‑installation instructions](https://medium.com/openvino-toolkit/how-to-run-openvino-on-a-linux-ai-pc-52083ce14a98) to enable full acceleration.
-
-    By following these three steps, you can ensure OpenVINO™ runs optimally on your Intel® hardware.
-
-## Benefits of OpenVINO
-
-1. **Performance**: OpenVINO delivers high-performance inference by utilizing the power of Intel CPUs, integrated and discrete GPUs, and FPGAs.
-2. **Support for Heterogeneous Execution**: OpenVINO provides an API to write once and deploy on any supported Intel hardware (CPU, GPU, FPGA, VPU, etc.).
-3. **Model Optimizer**: OpenVINO provides a Model Optimizer that imports, converts, and optimizes models from popular [deep learning](https://www.ultralytics.com/glossary/deep-learning-dl) frameworks such as PyTorch, [TensorFlow](https://www.ultralytics.com/glossary/tensorflow), TensorFlow Lite, Keras, ONNX, PaddlePaddle, and Caffe.
-4. **Ease of Use**: The toolkit comes with more than [80 tutorial notebooks](https://github.com/openvinotoolkit/openvino_notebooks) (including [YOLO26 optimization](https://github.com/openvinotoolkit/openvino_notebooks/tree/latest/notebooks/yolov26-optimization)) teaching different aspects of the toolkit.
-
-## OpenVINO Export Structure
-
-When you export a model to OpenVINO format, it results in a directory containing the following:
-
-1. **XML file**: Describes the network topology.
-2. **BIN file**: Contains the weights and biases binary data.
-3. **Mapping file**: Holds mapping of original model output tensors to OpenVINO tensor names.
-
-You can use these files to run inference with the OpenVINO Inference Engine.
-
-## Using OpenVINO Export in Deployment
-
-Once your model is successfully exported to the OpenVINO format, you have two primary options for running inference:
-
-1. Use the `ultralytics` package, which provides a high-level API and wraps the OpenVINO Runtime.
-
-2. Use the native `openvino` package for more advanced or customized control over inference behavior.
-
-### Inference with Ultralytics
-
-The ultralytics package allows you to easily run inference using the exported OpenVINO model via the predict method. You can also specify the target device (e.g., `intel:gpu`, `intel:npu`, `intel:cpu`) using the device argument.
-
-```python
-from ultralytics import YOLO
-
-# Load the exported OpenVINO model
-ov_model = YOLO("yolo26n_openvino_model/")  # the path of your exported OpenVINO model
-# Run inference with the exported model
-ov_model.predict(device="intel:gpu")  # specify the device you want to run inference on
-```
-
-This approach is ideal for fast prototyping or deployment when you don't need full control over the inference pipeline.
-
-### Inference with OpenVINO Runtime
-
-The OpenVINO Runtime provides a unified API for inference across all supported Intel hardware. It also provides advanced capabilities like load balancing across Intel hardware and asynchronous execution. For more information on running inference, refer to the [YOLO26 notebooks](https://github.com/openvinotoolkit/openvino_notebooks/tree/latest/notebooks/yolov26-optimization).
-
-Remember, you'll need the XML and BIN files as well as any application-specific settings like input size, scale factor for normalization, etc., to correctly set up and use the model with the Runtime.
-
-In your deployment application, you would typically do the following steps:
-
-1. Initialize OpenVINO by creating `core = Core()`.
-2. Load the model using the `core.read_model()` method.
-3. Compile the model using the `core.compile_model()` function.
-4. Prepare the input (image, text, audio, etc.).
-5. Run inference using `compiled_model(input_data)`.
-
-For more detailed steps and code snippets, refer to the [OpenVINO documentation](https://docs.openvino.ai/) or [API tutorial](https://github.com/openvinotoolkit/openvino_notebooks/blob/latest/notebooks/openvino-api/openvino-api.ipynb).
-
-## OpenVINO YOLO11 Benchmarks
-
-The Ultralytics team benchmarked YOLO11 across various model formats and [precision](https://www.ultralytics.com/glossary/precision), evaluating speed and accuracy on different Intel devices compatible with OpenVINO.
-
-!!! note
-
-    The benchmarking results below are for reference and might vary based on the exact hardware and software configuration of a system, as well as the current workload of the system at the time the benchmarks are run.
-
-    All benchmarks run with `openvino` Python package version [2025.1.0](https://pypi.org/project/openvino/2025.1.0/).
-
-### Intel Core CPU
-
-The Intel® Core® series is a range of high-performance processors by Intel. The lineup includes Core i3 (entry-level), Core i5 (mid-range), Core i7 (high-end), and Core i9 (extreme performance). Each series caters to different computing needs and budgets, from everyday tasks to demanding professional workloads. With each new generation, improvements are made to performance, energy efficiency, and features.
-
-Benchmarks below run on 12th Gen Intel® Core® i9-12900KS CPU at FP32 precision.
-
-<div align="center">
-<img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-corei9.avif" alt="OpenVINO YOLO inference benchmarks on Intel CPU">
-</div>
-
-??? abstract "Detailed Benchmark Results"
-
-    | Model   | Format      | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-    | ------- | ----------- | ------ | --------- | ------------------- | ---------------------- |
-    | YOLO11n | PyTorch     | ✅     | 5.4       | 0.5071              | 21.00                  |
-    | YOLO11n | TorchScript | ✅     | 10.5      | 0.5077              | 21.39                  |
-    | YOLO11n | ONNX        | ✅     | 10.2      | 0.5077              | 15.55                  |
-    | YOLO11n | OpenVINO    | ✅     | 10.4      | 0.5077              | 11.49                  |
-    | YOLO11s | PyTorch     | ✅     | 18.4      | 0.5770              | 43.16                  |
-    | YOLO11s | TorchScript | ✅     | 36.6      | 0.5781              | 50.06                  |
-    | YOLO11s | ONNX        | ✅     | 36.3      | 0.5781              | 31.53                  |
-    | YOLO11s | OpenVINO    | ✅     | 36.4      | 0.5781              | 30.82                  |
-    | YOLO11m | PyTorch     | ✅     | 38.8      | 0.6257              | 110.60                 |
-    | YOLO11m | TorchScript | ✅     | 77.3      | 0.6306              | 128.09                 |
-    | YOLO11m | ONNX        | ✅     | 76.9      | 0.6306              | 76.06                  |
-    | YOLO11m | OpenVINO    | ✅     | 77.1      | 0.6306              | 79.38                  |
-    | YOLO11l | PyTorch     | ✅     | 49.0      | 0.6367              | 150.38                 |
-    | YOLO11l | TorchScript | ✅     | 97.7      | 0.6408              | 172.57                 |
-    | YOLO11l | ONNX        | ✅     | 97.0      | 0.6408              | 108.91                 |
-    | YOLO11l | OpenVINO    | ✅     | 97.3      | 0.6408              | 102.30                 |
-    | YOLO11x | PyTorch     | ✅     | 109.3     | 0.6989              | 272.72                 |
-    | YOLO11x | TorchScript | ✅     | 218.1     | 0.6900              | 320.86                 |
-    | YOLO11x | ONNX        | ✅     | 217.5     | 0.6900              | 196.20                 |
-    | YOLO11x | OpenVINO    | ✅     | 217.8     | 0.6900              | 195.32                 |
-
-### Intel® Core™ Ultra
-
-The Intel® Core™ Ultra™ series represents a new benchmark in high-performance computing, engineered to meet the evolving demands of modern users—from gamers and creators to professionals leveraging AI. This next-generation lineup is more than a traditional CPU series; it combines powerful CPU cores, integrated high-performance GPU capabilities, and a dedicated Neural Processing Unit (NPU) within a single chip, offering a unified solution for diverse and intensive computing workloads.
-
-At the heart of the Intel® Core Ultra™ architecture is a hybrid design that enables exceptional performance across traditional processing tasks, GPU-accelerated workloads, and AI-driven operations. The inclusion of the NPU enhances on-device AI inference, enabling faster, more efficient machine learning and data processing across a wide range of applications.
-
-The Core Ultra™ family includes various models tailored for different performance needs, with options ranging from energy-efficient designs to high-power variants marked by the "H" designation—ideal for laptops and compact form factors that demand serious computing power. Across the lineup, users benefit from the synergy of CPU, GPU, and NPU integration, delivering remarkable efficiency, responsiveness, and multitasking capabilities.
-
-As part of Intel's ongoing innovation, the Core Ultra™ series sets a new standard for future-ready computing. With multiple models available and more on the horizon, this series underscores Intel's commitment to delivering cutting-edge solutions for the next generation of intelligent, AI-enhanced devices.
-
-Benchmarks below run on Intel® Core™ Ultra™ 7 258V and Intel® Core™ Ultra™ 7 265K at FP32 and INT8 precision.
-
-#### Intel® Core™ Ultra™ 7 258V
-
-!!! tip "Benchmarks"
-
-    === "Integrated Intel® Arc™ GPU"
-
-        <div align="center">
-        <img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-ultra7-258V-gpu.avif" alt="Intel Core Ultra GPU benchmarks">
-        </div>
-
-        ??? abstract "Detailed Benchmark Results"
-
-            | Model   | Format   | Precision | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-            | ------- | -------- | --------- | ------ | --------- | ------------------- | ---------------------- |
-            | YOLO11n | PyTorch  | FP32      | ✅     | 5.4       | 0.5052              | 32.27                  |
-            | YOLO11n | OpenVINO | FP32      | ✅     | 10.4      | 0.5068              | 11.84                  |
-            | YOLO11n | OpenVINO | INT8      | ✅     | 3.3       | 0.4969              | 11.24                  |
-            | YOLO11s | PyTorch  | FP32      | ✅     | 18.4      | 0.5776              | 92.09                  |
-            | YOLO11s | OpenVINO | FP32      | ✅     | 36.4      | 0.5797              | 14.82                  |
-            | YOLO11s | OpenVINO | INT8      | ✅     | 9.8       | 0.5751              | 12.88                  |
-            | YOLO11m | PyTorch  | FP32      | ✅     | 38.8      | 0.6262              | 277.24                 |
-            | YOLO11m | OpenVINO | FP32      | ✅     | 77.1      | 0.6306              | 22.94                  |
-            | YOLO11m | OpenVINO | INT8      | ✅     | 20.2      | 0.6126              | 17.85                  |
-            | YOLO11l | PyTorch  | FP32      | ✅     | 49.0      | 0.6361              | 348.97                 |
-            | YOLO11l | OpenVINO | FP32      | ✅     | 97.3      | 0.6365              | 27.34                  |
-            | YOLO11l | OpenVINO | INT8      | ✅     | 25.7      | 0.6242              | 20.83                  |
-            | YOLO11x | PyTorch  | FP32      | ✅     | 109.3     | 0.6984              | 666.07                 |
-            | YOLO11x | OpenVINO | FP32      | ✅     | 217.8     | 0.6890              | 39.09                  |
-            | YOLO11x | OpenVINO | INT8      | ✅     | 55.9      | 0.6856              | 30.60                  |
-
-    === "Intel® Lunar Lake CPU"
-
-        <div align="center">
-        <img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-ultra7-258V-cpu.avif" alt="Intel Core Ultra CPU benchmarks">
-        </div>
-
-        ??? abstract "Detailed Benchmark Results"
-
-            | Model   | Format   | Precision | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-            | ------- | -------- | --------- | ------ | --------- | ------------------- | ---------------------- |
-            | YOLO11n | PyTorch  | FP32      | ✅     | 5.4       | 0.5052              | 32.27                  |
-            | YOLO11n | OpenVINO | FP32      | ✅     | 10.4      | 0.5077              | 32.55                  |
-            | YOLO11n | OpenVINO | INT8      | ✅     | 3.3       | 0.4980              | 22.98                  |
-            | YOLO11s | PyTorch  | FP32      | ✅     | 18.4      | 0.5776              | 92.09                  |
-            | YOLO11s | OpenVINO | FP32      | ✅     | 36.4      | 0.5782              | 98.38                  |
-            | YOLO11s | OpenVINO | INT8      | ✅     | 9.8       | 0.5745              | 52.84                  |
-            | YOLO11m | PyTorch  | FP32      | ✅     | 38.8      | 0.6262              | 277.24                 |
-            | YOLO11m | OpenVINO | FP32      | ✅     | 77.1      | 0.6307              | 275.74                 |
-            | YOLO11m | OpenVINO | INT8      | ✅     | 20.2      | 0.6172              | 132.63                 |
-            | YOLO11l | PyTorch  | FP32      | ✅     | 49.0      | 0.6361              | 348.97                 |
-            | YOLO11l | OpenVINO | FP32      | ✅     | 97.3      | 0.6361              | 348.97                 |
-            | YOLO11l | OpenVINO | INT8      | ✅     | 25.7      | 0.6240              | 171.36                 |
-            | YOLO11x | PyTorch  | FP32      | ✅     | 109.3     | 0.6984              | 666.07                 |
-            | YOLO11x | OpenVINO | FP32      | ✅     | 217.8     | 0.6900              | 783.16                 |
-            | YOLO11x | OpenVINO | INT8      | ✅     | 55.9      | 0.6890              | 346.82                 |
-
-
-    === "Integrated Intel® AI Boost NPU"
-
-        <div align="center">
-        <img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-ultra7-258V-npu.avif" alt="Intel Core Ultra NPU benchmarks">
-        </div>
-
-        ??? abstract "Detailed Benchmark Results"
-
-            | Model   | Format   | Precision | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-            | ------- | -------- | --------- | ------ | --------- | ------------------- | ---------------------- |
-            | YOLO11n | PyTorch  | FP32      | ✅     | 5.4       | 0.5052              | 32.27                  |
-            | YOLO11n | OpenVINO | FP32      | ✅     | 10.4      | 0.5085              | 8.33                   |
-            | YOLO11n | OpenVINO | INT8      | ✅     | 3.3       | 0.5019              | 8.91                   |
-            | YOLO11s | PyTorch  | FP32      | ✅     | 18.4      | 0.5776              | 92.09                  |
-            | YOLO11s | OpenVINO | FP32      | ✅     | 36.4      | 0.5788              | 9.72                   |
-            | YOLO11s | OpenVINO | INT8      | ✅     | 9.8       | 0.5710              | 10.58                  |
-            | YOLO11m | PyTorch  | FP32      | ✅     | 38.8      | 0.6262              | 277.24                 |
-            | YOLO11m | OpenVINO | FP32      | ✅     | 77.1      | 0.6301              | 19.41                  |
-            | YOLO11m | OpenVINO | INT8      | ✅     | 20.2      | 0.6124              | 18.26                  |
-            | YOLO11l | PyTorch  | FP32      | ✅     | 49.0      | 0.6361              | 348.97                 |
-            | YOLO11l | OpenVINO | FP32      | ✅     | 97.3      | 0.6362              | 23.70                  |
-            | YOLO11l | OpenVINO | INT8      | ✅     | 25.7      | 0.6240              | 21.40                  |
-            | YOLO11x | PyTorch  | FP32      | ✅     | 109.3     | 0.6984              | 666.07                 |
-            | YOLO11x | OpenVINO | FP32      | ✅     | 217.8     | 0.6892              | 43.91                  |
-            | YOLO11x | OpenVINO | INT8      | ✅     | 55.9      | 0.6890              | 34.04                  |
-
-#### Intel® Core™ Ultra™ 7 265K
-
-!!! tip "Benchmarks"
-
-    === "Integrated Intel® Arc™ GPU"
-
-        <div align="center">
-        <img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-ultra7-265K-gpu.avif" alt="Intel Core Ultra GPU benchmarks">
-        </div>
-
-        ??? abstract "Detailed Benchmark Results"
-
-            | Model   | Format   | Precision | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-            | ------- | -------- | --------- | ------ | --------- | ------------------- | ---------------------- |
-            | YOLO11n | PyTorch  | FP32      | ✅     | 5.4       | 0.5072              | 16.29                  |
-            | YOLO11n | OpenVINO | FP32      | ✅     | 10.4      | 0.5079              | 13.13                  |
-            | YOLO11n | OpenVINO | INT8      | ✅     | 3.3       | 0.4976              | 8.86                   |
-            | YOLO11s | PyTorch  | FP32      | ✅     | 18.4      | 0.5771              | 39.61                  |
-            | YOLO11s | OpenVINO | FP32      | ✅     | 36.4      | 0.5808              | 18.26                  |
-            | YOLO11s | OpenVINO | INT8      | ✅     | 9.8       | 0.5726              | 13.24                  |
-            | YOLO11m | PyTorch  | FP32      | ✅     | 38.8      | 0.6258              | 100.65                 |
-            | YOLO11m | OpenVINO | FP32      | ✅     | 77.1      | 0.6310              | 43.50                  |
-            | YOLO11m | OpenVINO | INT8      | ✅     | 20.2      | 0.6137              | 20.90                  |
-            | YOLO11l | PyTorch  | FP32      | ✅     | 49.0      | 0.6367              | 131.37                 |
-            | YOLO11l | OpenVINO | FP32      | ✅     | 97.3      | 0.6371              | 54.52                  |
-            | YOLO11l | OpenVINO | INT8      | ✅     | 25.7      | 0.6226              | 27.36                  |
-            | YOLO11x | PyTorch  | FP32      | ✅     | 109.3     | 0.6990              | 212.45                 |
-            | YOLO11x | OpenVINO | FP32      | ✅     | 217.8     | 0.6884              | 112.76                 |
-            | YOLO11x | OpenVINO | INT8      | ✅     | 55.9      | 0.6900              | 52.06                  |
-
-
-    === "Intel® Arrow Lake CPU"
-
-        <div align="center">
-        <img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-ultra7-265K-cpu.avif" alt="Intel Core Ultra CPU benchmarks">
-        </div>
-
-        ??? abstract "Detailed Benchmark Results"
-
-            | Model   | Format   | Precision | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-            | ------- | -------- | --------- | ------ | --------- | ------------------- | ---------------------- |
-            | YOLO11n | PyTorch  | FP32      | ✅     | 5.4       | 0.5072              | 16.29                  |
-            | YOLO11n | OpenVINO | FP32      | ✅     | 10.4      | 0.5077              | 15.04                  |
-            | YOLO11n | OpenVINO | INT8      | ✅     | 3.3       | 0.4980              | 11.60                  |
-            | YOLO11s | PyTorch  | FP32      | ✅     | 18.4      | 0.5771              | 39.61                  |
-            | YOLO11s | OpenVINO | FP32      | ✅     | 36.4      | 0.5782              | 33.45                  |
-            | YOLO11s | OpenVINO | INT8      | ✅     | 9.8       | 0.5745              | 20.64                  |
-            | YOLO11m | PyTorch  | FP32      | ✅     | 38.8      | 0.6258              | 100.65                 |
-            | YOLO11m | OpenVINO | FP32      | ✅     | 77.1      | 0.6307              | 81.15                  |
-            | YOLO11m | OpenVINO | INT8      | ✅     | 20.2      | 0.6172              | 44.63                  |
-            | YOLO11l | PyTorch  | FP32      | ✅     | 49.0      | 0.6367              | 131.37                 |
-            | YOLO11l | OpenVINO | FP32      | ✅     | 97.3      | 0.6409              | 103.77                 |
-            | YOLO11l | OpenVINO | INT8      | ✅     | 25.7      | 0.6240              | 58.00                  |
-            | YOLO11x | PyTorch  | FP32      | ✅     | 109.3     | 0.6990              | 212.45                 |
-            | YOLO11x | OpenVINO | FP32      | ✅     | 217.8     | 0.6900              | 208.37                 |
-            | YOLO11x | OpenVINO | INT8      | ✅     | 55.9      | 0.6897              | 113.04                 |
-
-
-    === "Integrated Intel® AI Boost NPU"
-
-        <div align="center">
-        <img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-ultra7-265K-npu.avif" alt="Intel Core Ultra NPU benchmarks">
-        </div>
-
-        ??? abstract "Detailed Benchmark Results"
-
-            | Model   | Format   | Precision | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-            | ------- | -------- | --------- | ------ | --------- | ------------------- | ---------------------- |
-            | YOLO11n | PyTorch  | FP32      | ✅     | 5.4       | 0.5072              | 16.29                  |
-            | YOLO11n | OpenVINO | FP32      | ✅     | 10.4      | 0.5075              | 8.02                   |
-            | YOLO11n | OpenVINO | INT8      | ✅     | 3.3       | 0.3656              | 9.28                   |
-            | YOLO11s | PyTorch  | FP32      | ✅     | 18.4      | 0.5771              | 39.61                  |
-            | YOLO11s | OpenVINO | FP32      | ✅     | 36.4      | 0.5801              | 13.12                  |
-            | YOLO11s | OpenVINO | INT8      | ✅     | 9.8       | 0.5686              | 13.12                  |
-            | YOLO11m | PyTorch  | FP32      | ✅     | 38.8      | 0.6258              | 100.65                 |
-            | YOLO11m | OpenVINO | FP32      | ✅     | 77.1      | 0.6310              | 29.88                  |
-            | YOLO11m | OpenVINO | INT8      | ✅     | 20.2      | 0.6111              | 26.32                  |
-            | YOLO11l | PyTorch  | FP32      | ✅     | 49.0      | 0.6367              | 131.37                 |
-            | YOLO11l | OpenVINO | FP32      | ✅     | 97.3      | 0.6356              | 37.08                  |
-            | YOLO11l | OpenVINO | INT8      | ✅     | 25.7      | 0.6245              | 30.81                  |
-            | YOLO11x | PyTorch  | FP32      | ✅     | 109.3     | 0.6990              | 212.45                 |
-            | YOLO11x | OpenVINO | FP32      | ✅     | 217.8     | 0.6894              | 68.48                  |
-            | YOLO11x | OpenVINO | INT8      | ✅     | 55.9      | 0.6417              | 49.76                  |
-
-## Intel® Arc GPU
-
-Intel® Arc™ is Intel's line of discrete graphics cards designed for high-performance gaming, content creation, and AI workloads. The Arc series features advanced GPU architectures that support real-time ray tracing, AI-enhanced graphics, and high-resolution gaming. With a focus on performance and efficiency, Intel® Arc™ aims to compete with other leading GPU brands while providing unique features like hardware-accelerated AV1 encoding and support for the latest graphics APIs.
-
-Benchmarks below run on Intel Arc A770 and Intel Arc B580 at FP32 and INT8 precision.
-
-### Intel Arc A770
-
-<div align="center">
-<img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-arc-a770-gpu.avif" alt="Intel Core Ultra CPU benchmarks">
-</div>
-
-??? abstract "Detailed Benchmark Results"
-
-    | Model   | Format   | Precision | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-    | ------- | -------- | --------- | ------ | --------- | ------------------- | ---------------------- |
-    | YOLO11n | PyTorch  | FP32      | ✅     | 5.4       | 0.5072              | 16.29                  |
-    | YOLO11n | OpenVINO | FP32      | ✅     | 10.4      | 0.5073              | 6.98                   |
-    | YOLO11n | OpenVINO | INT8      | ✅     | 3.3       | 0.4978              | 7.24                   |
-    | YOLO11s | PyTorch  | FP32      | ✅     | 18.4      | 0.5771              | 39.61                  |
-    | YOLO11s | OpenVINO | FP32      | ✅     | 36.4      | 0.5798              | 9.41                   |
-    | YOLO11s | OpenVINO | INT8      | ✅     | 9.8       | 0.5751              | 8.72                   |
-    | YOLO11m | PyTorch  | FP32      | ✅     | 38.8      | 0.6258              | 100.65                 |
-    | YOLO11m | OpenVINO | FP32      | ✅     | 77.1      | 0.6311              | 14.88                  |
-    | YOLO11m | OpenVINO | INT8      | ✅     | 20.2      | 0.6126              | 11.97                  |
-    | YOLO11l | PyTorch  | FP32      | ✅     | 49.0      | 0.6367              | 131.37                 |
-    | YOLO11l | OpenVINO | FP32      | ✅     | 97.3      | 0.6364              | 19.17                  |
-    | YOLO11l | OpenVINO | INT8      | ✅     | 25.7      | 0.6241              | 15.75                  |
-    | YOLO11x | PyTorch  | FP32      | ✅     | 109.3     | 0.6990              | 212.45                 |
-    | YOLO11x | OpenVINO | FP32      | ✅     | 217.8     | 0.6888              | 18.13                  |
-    | YOLO11x | OpenVINO | INT8      | ✅     | 55.9      | 0.6930              | 18.91                  |
-
-### Intel Arc B580
-
-<div align="center">
-<img width="800" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/openvino-arc-b580-gpu.avif" alt="Intel Core Ultra CPU benchmarks">
-</div>
-
-??? abstract "Detailed Benchmark Results"
-
-    | Model   | Format   | Precision | Status | Size (MB) | metrics/mAP50-95(B) | Inference time (ms/im) |
-    | ------- | -------- | --------- | ------ | --------- | ------------------- | ---------------------- |
-    | YOLO11n | PyTorch  | FP32      | ✅     | 5.4       | 0.5072              | 16.29                  |
-    | YOLO11n | OpenVINO | FP32      | ✅     | 10.4      | 0.5072              | 4.27                   |
-    | YOLO11n | OpenVINO | INT8      | ✅     | 3.3       | 0.4981              | 4.33                   |
-    | YOLO11s | PyTorch  | FP32      | ✅     | 18.4      | 0.5771              | 39.61                  |
-    | YOLO11s | OpenVINO | FP32      | ✅     | 36.4      | 0.5789              | 5.04                   |
-    | YOLO11s | OpenVINO | INT8      | ✅     | 9.8       | 0.5746              | 4.97                   |
-    | YOLO11m | PyTorch  | FP32      | ✅     | 38.8      | 0.6258              | 100.65                 |
-    | YOLO11m | OpenVINO | FP32      | ✅     | 77.1      | 0.6306              | 6.45                   |
-    | YOLO11m | OpenVINO | INT8      | ✅     | 20.2      | 0.6125              | 6.28                   |
-    | YOLO11l | PyTorch  | FP32      | ✅     | 49.0      | 0.6367              | 131.37                 |
-    | YOLO11l | OpenVINO | FP32      | ✅     | 97.3      | 0.6360              | 8.23                   |
-    | YOLO11l | OpenVINO | INT8      | ✅     | 25.7      | 0.6236              | 8.49                   |
-    | YOLO11x | PyTorch  | FP32      | ✅     | 109.3     | 0.6990              | 212.45                 |
-    | YOLO11x | OpenVINO | FP32      | ✅     | 217.8     | 0.6889              | 11.10                  |
-    | YOLO11x | OpenVINO | INT8      | ✅     | 55.9      | 0.6924              | 10.30                  |
-
-## Reproduce Our Results
-
-To reproduce the Ultralytics benchmarks above on all export [formats](../modes/export.md) run this code:
-
-!!! example
-
-    === "Python"
-
-        ```python
-        from ultralytics import YOLO
-
-        # Load a YOLO11n PyTorch model
-        model = YOLO("yolo11n.pt")
-
-        # Benchmark YOLO11n speed and accuracy on the COCO128 dataset for all export formats
-        results = model.benchmark(data="coco128.yaml")
-        ```
-
-    === "CLI"
-
-        ```bash
-        # Benchmark YOLO11n speed and accuracy on the COCO128 dataset for all export formats
-        yolo benchmark model=yolo11n.pt data=coco128.yaml
-        ```
-
-    Note that benchmarking results might vary based on the exact hardware and software configuration of a system, as well as the current workload of the system at the time the benchmarks are run. For the most reliable results use a dataset with a large number of images, i.e. `data='coco.yaml'` (5000 val images).
-
-## Conclusion
-
-The benchmarking results clearly demonstrate the benefits of exporting the YOLO11 model to the OpenVINO format. Across different models and hardware platforms, the OpenVINO format consistently outperforms other formats in terms of inference speed while maintaining comparable accuracy.
-
-The benchmarks underline the effectiveness of OpenVINO as a tool for deploying deep learning models. By converting models to the OpenVINO format, developers can achieve significant performance improvements, making it easier to deploy these models in real-world applications.
-
-For more detailed information and instructions on using OpenVINO, refer to the [official OpenVINO documentation](https://docs.openvino.ai/).
-
 ## FAQ
 
-### How do I export YOLO26 models to OpenVINO format?
+### Does an OpenVINO model run on AMD or ARM CPUs?
 
-Exporting YOLO26 models to the OpenVINO format can significantly enhance CPU speed and enable GPU and NPU accelerations on Intel hardware. To export, you can use either Python or CLI as shown below:
+Yes, on the CPU. The OpenVINO `CPU` device runs on x86-64 and ARM64 processors: the [server CPU benchmarks](#fp32-fp16-and-int8-on-a-server-cpu) on this page were measured on AMD EPYC processors, the same export runs on Apple silicon, and the [Raspberry Pi 5](../guides/raspberry-pi.md#raspberry-pi-5-yolo26-benchmarks) and [NVIDIA Jetson](../guides/nvidia-jetson.md#nvidia-jetson-yolo26-benchmarks) benchmarks include OpenVINO CPU results on ARM64. The `GPU` and `NPU` devices need Intel hardware, so `device=xpu` and `device=npu` fall back with a warning on other machines. For other targets, see the [model deployment options guide](../guides/model-deployment-options.md).
 
-!!! example
+### Should I export an OpenVINO model in FP32, FP16, or INT8?
+
+It depends on the device. FP16 (`quantize=16`) needs no calibration data, halves the model size, and kept FP32 accuracy and latency in the [benchmarks](#openvino-yolo26-benchmarks), so use it when the size of the model matters. INT8 (`quantize=8`) gave the lowest CPU latency for most models: on the server CPU it reduced YOLO26s latency from 5.18 ms to 4.51 ms per image, at 47.6 mAP<sup>val</sup> 50-95 against 48.5 in FP32, and on Intel Core Ultra CPUs it ran 1.2 to 3.8 times faster than FP32. On the integrated Intel GPUs the INT8 gain was smaller, up to 2.3 times, and on the NPUs the INT8 models of these runs, exported without `device=npu`, were about as fast as FP32. INT8 needs representative [calibration data](#int8-quantization), so validate the INT8 model on your own data before you choose it.
+
+### How do I run batches or different image sizes with an OpenVINO model?
+
+Export with `dynamic=True` and pass the batch and `imgsz` you need at prediction time. The image size must be a multiple of the model stride, 32 for the official YOLO26 checkpoints other than classification; see [Deploy](#deploy) for the exceptions.
+
+!!! example "Dynamic export"
 
     === "Python"
 
         ```python
         from ultralytics import YOLO
 
-        # Load a YOLO26n PyTorch model
         model = YOLO("yolo26n.pt")
+        model.export(format="openvino", dynamic=True)
 
-        # Export the model
-        model.export(format="openvino")  # creates 'yolo26n_openvino_model/'
+        model = YOLO("yolo26n_openvino_model/")
+        results = model(["https://ultralytics.com/images/bus.jpg"] * 4, imgsz=320)  # a batch of 4 images at 320 pixels
         ```
 
     === "CLI"
 
         ```bash
-        # Export a YOLO26n PyTorch model to OpenVINO format
-        yolo export model=yolo26n.pt format=openvino # creates 'yolo26n_openvino_model/'
+        yolo export model=yolo26n.pt format=openvino dynamic=True
+        yolo predict model=yolo26n_openvino_model source='https://ultralytics.com/images/bus.jpg' imgsz=320
         ```
 
-For more information, refer to the [export formats documentation](../modes/export.md).
+### Should I use OpenVINO or ONNX on Intel hardware?
 
-### What are the benefits of using OpenVINO with YOLO26 models?
+Use OpenVINO when the deployment hardware is Intel: `device=xpu` and `device=npu` select the Intel GPU and NPU, and INT8 OpenVINO models ran 1.2 to 3.8 times faster than FP32 on Intel Core Ultra CPUs in the [benchmarks](#intel-core-ultra-cpu-gpu-and-npu). Use [ONNX](onnx.md) when one file must also run on NVIDIA or AMD GPUs or in runtimes other than OpenVINO; on Windows, [Windows ML](onnx.md#windows-ml-inference) can select Intel hardware for an ONNX model.
 
-Using Intel's OpenVINO toolkit with YOLO26 models offers several benefits:
+### What license do I need to deploy YOLO26 with OpenVINO on Intel hardware?
 
-1. **Performance**: Achieve up to 3x speedup on CPU inference and leverage Intel GPUs and NPUs for acceleration.
-2. **Model Optimizer**: Convert, optimize, and execute models from popular frameworks like PyTorch, TensorFlow, and ONNX.
-3. **Ease of Use**: Over 80 tutorial notebooks are available to help users get started, including ones for YOLO26.
-4. **Heterogeneous Execution**: Deploy models on various Intel hardware with a unified API.
-
-For detailed performance comparisons, visit our [benchmarks section](#openvino-yolo11-benchmarks).
-
-### How can I run inference using a YOLO26 model exported to OpenVINO?
-
-After exporting a YOLO26n model to OpenVINO format, you can run inference using Python or CLI:
-
-!!! example
-
-    === "Python"
-
-        ```python
-        from ultralytics import YOLO
-
-        # Load the exported OpenVINO model
-        ov_model = YOLO("yolo26n_openvino_model/")
-
-        # Run inference
-        results = ov_model("https://ultralytics.com/images/bus.jpg")
-        ```
-
-    === "CLI"
-
-        ```bash
-        # Run inference with the exported model
-        yolo predict model=yolo26n_openvino_model source='https://ultralytics.com/images/bus.jpg'
-        ```
-
-Refer to our [predict mode documentation](../modes/predict.md) for more details.
-
-### Why should I choose Ultralytics YOLO26 over other models for OpenVINO export?
-
-Ultralytics YOLO26 is optimized for real-time object detection with high accuracy and speed. Specifically, when combined with OpenVINO, YOLO26 provides:
-
-- Up to 3x speedup on Intel CPUs
-- Seamless deployment on Intel GPUs and NPUs
-- Consistent and comparable accuracy across various export formats
-
-For in-depth performance analysis, check our detailed [YOLO11 benchmarks](#openvino-yolo11-benchmarks) on different hardware.
-
-### Can I benchmark YOLO26 models on different formats such as PyTorch, ONNX, and OpenVINO?
-
-Yes, you can benchmark YOLO26 models in various formats including PyTorch, TorchScript, ONNX, and OpenVINO. Use the following code snippet to run benchmarks on your chosen dataset:
-
-!!! example
-
-    === "Python"
-
-        ```python
-        from ultralytics import YOLO
-
-        # Load a YOLO26n PyTorch model
-        model = YOLO("yolo26n.pt")
-
-        # Benchmark YOLO26n speed and [accuracy](https://www.ultralytics.com/glossary/accuracy) on the COCO8 dataset for all export formats
-        results = model.benchmark(data="coco8.yaml")
-        ```
-
-    === "CLI"
-
-        ```bash
-        # Benchmark YOLO26n speed and accuracy on the COCO8 dataset for all export formats
-        yolo benchmark model=yolo26n.pt data=coco8.yaml
-        ```
-
-For detailed benchmark results, refer to our [benchmarks section](#openvino-yolo11-benchmarks) and [export formats](../modes/export.md) documentation.
+If you run a YOLO26 [OpenVINO export](#deploy) in a closed-source product or a private internal tool on an Intel CPU, GPU or NPU, you need an Ultralytics Enterprise License. This applies unless you hold rights to use Ultralytics YOLO under a separate agreement with Ultralytics or one of its authorized licensees. The AGPL-3.0 route means open-sourcing your entire project under AGPL-3.0. The [license checker for Intel deployments](https://www.ultralytics.com/license#license-qualification-survey) recommends a license for your use case in a few questions.

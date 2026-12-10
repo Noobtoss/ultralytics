@@ -16,19 +16,16 @@ class QueueManager(BaseSolution):
         counts (int): The current count of objects in the queue.
         rect_color (tuple[int, int, int]): BGR color tuple for drawing the queue region rectangle.
         region_length (int): The number of points defining the queue region.
-        track_line (list[tuple[int, int]]): List of track line coordinates.
-        track_history (dict[int, list[tuple[int, int]]]): Dictionary storing tracking history for each object.
 
     Methods:
         initialize_region: Initialize the queue region.
         process: Process a single frame for queue management.
         extract_tracks: Extract object tracks from the current frame.
-        store_tracking_history: Store the tracking history for an object.
         display_output: Display the processed output.
 
     Examples:
         >>> cap = cv2.VideoCapture("path/to/video.mp4")
-        >>> queue_manager = QueueManager(region=[100, 100, 200, 200, 300, 300])
+        >>> queue_manager = QueueManager(region=[(20, 400), (1080, 400), (1080, 360), (20, 360)])
         >>> while cap.isOpened():
         ...     success, im0 = cap.read()
         ...     if not success:
@@ -51,8 +48,8 @@ class QueueManager(BaseSolution):
             im0 (np.ndarray): Input image for processing, typically a frame from a video stream.
 
         Returns:
-            (SolutionResults): Contains processed image `im0`, 'queue_count' (int, number of objects in the queue) and
-                'total_tracks' (int, total number of tracked objects).
+            (SolutionResults): Contains processed image `plot_im`, 'queue_count' (int, number of objects in the queue)
+                and 'total_tracks' (int, total number of tracked objects).
 
         Examples:
             >>> queue_manager = QueueManager()
@@ -65,18 +62,10 @@ class QueueManager(BaseSolution):
         annotator.draw_region(reg_pts=self.region, color=self.rect_color, thickness=self.line_width * 2)  # Draw region
 
         for box, track_id, cls, conf in zip(self.boxes, self.track_ids, self.clss, self.confs):
-            # Draw bounding box and counting region
+            # Draw bounding box and label
             annotator.box_label(box, label=self.adjust_box_label(cls, conf, track_id), color=colors(track_id, True))
-            self.store_tracking_history(track_id, box)  # Store track history
-
-            # Cache frequently accessed attributes
-            track_history = self.track_history.get(track_id, [])
-
-            # Store previous position of track and check if the object is inside the counting region
-            prev_position = None
-            if len(track_history) > 1:
-                prev_position = track_history[-2]
-            if self.region_length >= 3 and prev_position and self.r_s.contains(self.Point(self.track_line[-1])):
+            x0, y0, x1, y1 = self.get_enclosing_box(box)
+            if self.region_length >= 3 and self.r_s.contains(self.Point((x0 + x1) / 2, (y0 + y1) / 2)):
                 self.counts += 1
 
         # Display queue counts

@@ -1,14 +1,15 @@
 ---
+title: Parking Management with Ultralytics YOLO26
 comments: true
-description: Optimize parking spaces and enhance safety with Ultralytics YOLO26. Explore real-time vehicle detection and smart parking solutions.
-keywords: parking management, YOLO26, Ultralytics, vehicle detection, real-time tracking, parking lot optimization, smart parking
+description: Detect occupied and available parking spaces in real time with Ultralytics YOLO26. Track vehicles, monitor lot occupancy, and export annotated video.
+keywords: parking management, YOLO26, Ultralytics, vehicle detection, real-time tracking, parking lot optimization, smart parking, parking occupancy detection, parking slot detection, ParkingManagement, ParkingPtsSelection, yolo26 parking, parking space detection
 ---
 
-# Parking Management using Ultralytics YOLO26 🚀
+# Build a Parking Management System with Ultralytics YOLO26
 
-## What is Parking Management System?
+## What Is a Parking Management System?
 
-Parking management with [Ultralytics YOLO26](https://github.com/ultralytics/ultralytics/) ensures efficient and safe parking by organizing spaces and monitoring availability. YOLO26 can improve parking lot management through real-time vehicle detection, and insights into parking occupancy.
+A parking management system built with [Ultralytics YOLO26](https://github.com/ultralytics/ultralytics/) detects vehicles in real time to track which parking spaces are occupied or available, then reports live lot occupancy. It pairs YOLO26 [object detection](https://www.ultralytics.com/glossary/object-detection) with a JSON-defined parking layout so you can monitor a whole lot from a single video stream or camera feed.
 
 <p align="center">
   <br>
@@ -23,22 +24,22 @@ Parking management with [Ultralytics YOLO26](https://github.com/ultralytics/ultr
 
 ## Advantages of Parking Management System
 
-- **Efficiency**: Parking lot management optimizes the use of parking spaces and reduces congestion.
-- **Safety and Security**: Parking management using YOLO26 improves the safety of both people and vehicles through surveillance and security measures.
-- **Reduced Emissions**: Parking management using YOLO26 manages traffic flow to minimize idle time and emissions in parking lots.
+- **Efficiency**: Optimizes the use of parking spaces and reduces congestion across the lot.
+- **Safety and Security**: Improves the safety of people and vehicles through continuous surveillance.
+- **Reduced Emissions**: Manages traffic flow to minimize idle time and emissions in parking lots.
 
-## Real World Applications
+## Real-World Applications
 
-|                                                                      Parking Management System                                                                      |                                                                       Parking Management System                                                                       |
-| :-----------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
-| ![Parking lots Analytics Using Ultralytics YOLO26](https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/parking-management-aerial-view-ultralytics-yolov8.avif) | ![Parking management top view using Ultralytics YOLO26](https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/parking-management-top-view-ultralytics-yolov8.avif) |
-|                                                       Parking management Aerial View using Ultralytics YOLO26                                                       |                                                         Parking management Top View using Ultralytics YOLO26                                                          |
+|                                           Parking Management System                                            |                                              Parking Management System                                              |
+| :------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------: |
+| ![Parking lots Analytics Using Ultralytics YOLO26](https://cdn.ul.run/i/8a724644289b80d7197f06d4e83a8918.avif) | ![Parking management top view using Ultralytics YOLO26](https://cdn.ul.run/i/5e72aba63b6a111b8767d38a9be0e5e8.avif) |
+|                            Parking management Aerial View using Ultralytics YOLO26                             |                                Parking management Top View using Ultralytics YOLO26                                 |
 
 ## Parking Management System Code Workflow
 
 ??? note "Points selection is now easy"
 
-    Choosing parking points is a critical and complex task in parking management systems. Ultralytics streamlines this process by providing a tool "Parking slots annotator" that lets you define parking lot areas, which can be utilized later for additional processing.
+    Defining parking spots by hand is tedious and error-prone. The Ultralytics parking slots annotator (`ParkingPtsSelection`) lets you draw parking areas on a frame and save them for the parking management solution to use.
 
 **Step-1:** Capture a frame from the video or camera stream where you want to manage the parking lot.
 
@@ -48,13 +49,13 @@ Parking management with [Ultralytics YOLO26](https://github.com/ultralytics/ultr
 
     ??? note "Additional step for installing `tkinter`"
 
-        Generally, `tkinter` comes pre-packaged with Python. However, if it did not, you can install it using the highlighted steps:
+        Generally, `tkinter` comes pre-packaged with Python. If it is missing, install it with the steps below:
 
         - **Linux**: (Debian/Ubuntu): `sudo apt install python3-tk`
         - **Fedora**: `sudo dnf install python3-tkinter`
         - **Arch**: `sudo pacman -S tk`
         - **Windows**: Reinstall Python and enable the checkbox `tcl/tk and IDLE` on **Optional Features** during installation
-        - **MacOS**: Reinstall Python from [https://www.python.org/downloads/macos/](https://www.python.org/downloads/macos/) or `brew install python-tk`
+        - **macOS**: Reinstall Python from [https://www.python.org/downloads/macos/](https://www.python.org/downloads/macos/) or `brew install python-tk`
 
     === "Python"
 
@@ -64,11 +65,11 @@ Parking management with [Ultralytics YOLO26](https://github.com/ultralytics/ultr
         solutions.ParkingPtsSelection()
         ```
 
-**Step-3:** After defining the parking areas with polygons, click `save` to store a JSON file with the data in your working directory.
+**Step-3:** After defining the parking areas with polygons, click `save` to store the data as `bounding_boxes.json` in your working directory — the same filename the management script loads below.
 
-![Ultralytics YOLO26 Points Selection Demo](https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/ultralytics-yolov8-points-selection-demo.avif)
+![Ultralytics YOLO26 Points Selection Demo](https://cdn.ul.run/i/e245182b32f92b0fdd8483be86a53542.avif)
 
-**Step-4:** You can now utilize the provided code for parking management with Ultralytics YOLO.
+**Step-4:** You can now run the parking management [solution](../solutions/index.md) with the code below.
 
 !!! example "Parking Management using Ultralytics YOLO"
 
@@ -116,6 +117,7 @@ Parking management with [Ultralytics YOLO26](https://github.com/ultralytics/ultr
         ```
 
         !!! note
+
             Create parking zone annotations first using `ParkingPtsSelection()` in Python (Step 2 above), then pass the JSON file to the CLI command.
 
 ### `ParkingManagement` Arguments
@@ -123,27 +125,26 @@ Parking management with [Ultralytics YOLO26](https://github.com/ultralytics/ultr
 Here's a table with the `ParkingManagement` arguments:
 
 {% from "macros/solutions-args.md" import param_table %}
-{{ param_table(["model", "json_file"]) }}
+{{ param_table(["model", "json_file", "line_width", "verbose"]) }}
 
-The `ParkingManagement` solution allows the use of several `track` parameters:
+The `ParkingManagement` solution allows the use of several [`track`](../modes/track.md) parameters:
 
-{% from "macros/track-args.md" import param_table %}
-{{ param_table(["tracker", "conf", "iou", "classes", "verbose", "device"]) }}
+{% include "macros/solutions-track-args.md" %}
 
 Moreover, the following visualization options are supported:
 
 {% from "macros/visualization-args.md" import param_table %}
-{{ param_table(["show", "line_width"]) }}
+{{ param_table(["show"]) }}
 
 ## FAQ
 
 ### How does Ultralytics YOLO26 enhance parking management systems?
 
-Ultralytics YOLO26 greatly enhances parking management systems by providing **real-time vehicle detection** and monitoring. This results in optimized usage of parking spaces, reduced congestion, and improved safety through continuous surveillance. The [Parking Management System](https://github.com/ultralytics/ultralytics) enables efficient traffic flow, minimizing idle times and emissions in parking lots, thereby contributing to environmental sustainability. For further details, refer to the [parking management code workflow](#parking-management-system-code-workflow).
+Ultralytics YOLO26 provides **real-time [vehicle detection](../tasks/detect.md)** and monitoring for parking systems, which optimizes the use of parking spaces, reduces congestion, and improves safety through continuous surveillance. Running it on a live camera feed also helps manage traffic flow and minimize vehicle idle time. For the full setup, see the [parking management code workflow](#parking-management-system-code-workflow).
 
 ### What are the benefits of using Ultralytics YOLO26 for smart parking?
 
-Using Ultralytics YOLO26 for smart parking yields numerous benefits:
+Using Ultralytics YOLO26 for [smart parking](https://www.ultralytics.com/blog/ultralytics-yolov8-for-smarter-parking-management-systems) yields numerous benefits:
 
 - **Efficiency**: Optimizes the use of parking spaces and decreases congestion.
 - **Safety and Security**: Enhances surveillance and ensures the safety of vehicles and pedestrians.
@@ -154,16 +155,16 @@ Using Ultralytics YOLO26 for smart parking yields numerous benefits:
 Defining parking spaces is straightforward with Ultralytics YOLO26:
 
 1. Capture a frame from a video or camera stream.
-2. Use the provided code to launch a GUI for selecting an image and drawing polygons to define parking spaces.
-3. Save the labeled data in JSON format for further processing. For comprehensive instructions, check the selection of points section above.
+2. Use the [provided code](#parking-management-system-code-workflow) to launch a GUI for selecting an image and drawing polygons to define parking spaces.
+3. Save the labeled data in JSON format for further processing.
 
-### Can I customize the YOLO26 model for specific parking management needs?
+### How do I customize the ParkingManagement solution for my parking lot?
 
-Yes, Ultralytics YOLO26 allows customization for specific parking management needs. You can adjust parameters such as the **occupied and available region colors**, margins for text display, and much more. Utilizing the `ParkingManagement` class's [arguments](#parkingmanagement-arguments), you can tailor the model to suit your particular requirements, ensuring maximum efficiency and effectiveness.
+The most lot-specific setting is `json_file`: point it at the parking-region JSON you create with the [points annotator](#parking-management-system-code-workflow) to adapt the solution to a new layout. You can further tailor it through the other [arguments](#parkingmanagement-arguments) — set `model` to a custom-trained detector, restrict detections to specific vehicle `classes`, adjust the `conf` and `iou` thresholds, switch the `tracker`, use `line_width` to scale the on-frame labels and occupancy readout, or select the inference `device`. For related zone-based monitoring, see the [object counting](object-counting.md) guide.
 
 ### What are some real-world applications of Ultralytics YOLO26 in parking lot management?
 
-Ultralytics YOLO26 is utilized in various real-world applications for parking lot management, including:
+Ultralytics YOLO26 is used in various real-world applications for parking lot management, including:
 
 - **Parking Space Detection**: Accurately identifying available and occupied spaces.
 - **Surveillance**: Enhancing security through real-time monitoring.

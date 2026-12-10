@@ -7,7 +7,7 @@ from pathlib import Path
 from ultralytics.data import YOLOConcatDataset, build_grounding, build_yolo_dataset
 from ultralytics.data.utils import check_det_dataset
 from ultralytics.models.yolo.world import WorldTrainer
-from ultralytics.utils import DATASETS_DIR, DEFAULT_CFG, LOGGER
+from ultralytics.utils import DEFAULT_CFG, LOGGER, SETTINGS
 from ultralytics.utils.checks import check_file
 from ultralytics.utils.torch_utils import unwrap_model
 
@@ -19,14 +19,12 @@ class WorldTrainerFromScratch(WorldTrainer):
     supporting training YOLO-World models with combined vision-language capabilities.
 
     Attributes:
-        cfg (dict): Configuration dictionary with default parameters for model training.
-        overrides (dict): Dictionary of parameter overrides to customize the configuration.
-        _callbacks (dict): Dictionary of callback functions to be executed during different stages of training.
         data (dict): Final processed data configuration containing train/val paths and metadata.
         training_data (dict): Dictionary mapping training dataset paths to their configurations.
 
     Methods:
         build_dataset: Build YOLO Dataset for training or validation with mixed dataset support.
+        check_data_config: Check and load the data configuration from a YAML file or dictionary.
         get_dataset: Get train and validation paths from data dictionary.
         plot_training_labels: Skip label plotting for YOLO-World training.
         final_eval: Perform final evaluation and validation for the YOLO-World model.
@@ -87,8 +85,8 @@ class WorldTrainerFromScratch(WorldTrainer):
         if mode != "train":
             return build_yolo_dataset(self.args, img_path, batch, self.data, mode=mode, rect=False, stride=gs)
         datasets = [
-            build_yolo_dataset(self.args, im_path, batch, self.training_data[im_path], stride=gs, multi_modal=True)
-            if isinstance(im_path, str)
+            build_yolo_dataset(self.args, im_path, batch, self.training_data[str(im_path)], stride=gs, multi_modal=True)
+            if not isinstance(im_path, dict)
             else build_grounding(
                 # assign `nc` from validation set to max number of text samples for training consistency
                 self.args,
@@ -130,21 +128,24 @@ class WorldTrainerFromScratch(WorldTrainer):
             (dict): Final processed data configuration containing train/val paths and metadata.
 
         Raises:
-            AssertionError: If train or validation datasets are not found, or if validation has multiple datasets.
+            AssertionError: If train or val is not a non-empty dict of datasets, or if validation has multiple datasets.
         """
         final_data = {}
         self.args.data = data_yaml = self.check_data_config(self.args.data)
-        assert data_yaml.get("train", False), "train dataset not found"  # object365.yaml
-        assert data_yaml.get("val", False), "validation dataset not found"  # lvis.yaml
+        for split in ("train", "val"):
+            assert isinstance(data_yaml.get(split), dict) and data_yaml[split], (
+                f"Expected 'data' to map '{split}' to a dict like {{'yolo_data': ['coco8.yaml']}}, "
+                f"but got {split}={data_yaml.get(split)!r}"
+            )
         data = {k: [check_det_dataset(d) for d in v.get("yolo_data", [])] for k, v in data_yaml.items()}
         assert len(data["val"]) == 1, f"Only support validating on 1 dataset for now, but got {len(data['val'])}."
-        val_split = "minival" if "lvis" in data["val"][0]["val"] else "val"
-        for d in data["val"]:
-            if d.get("minival") is None:  # for lvis dataset
-                continue
-            d["minival"] = str(d["path"] / d["minival"])
-        for s in {"train", "val"}:
-            final_data[s] = [d["train" if s == "train" else val_split] for d in data[s]]
+        val_data = data["val"][0]
+        val_path = val_data["val"]
+        self.val_split = "val"
+        if val_data.get("minival") and isinstance(val_path, str) and "lvis" in Path(val_path).parts:
+            self.val_split = "minival"
+        for s in ("train", "val"):
+            final_data[s] = [d["train" if s == "train" else self.val_split] for d in data[s]]
             # save grounding data if there's one
             grounding_data = data_yaml[s].get("grounding_data")
             if grounding_data is None:
@@ -152,20 +153,19 @@ class WorldTrainerFromScratch(WorldTrainer):
             grounding_data = grounding_data if isinstance(grounding_data, list) else [grounding_data]
             for g in grounding_data:
                 assert isinstance(g, dict), f"Grounding data should be provided in dict format, but got {type(g)}"
-                for k in {"img_path", "json_file"}:
+                for k in ("img_path", "json_file"):
                     path = Path(g[k])
                     if not path.exists() and not path.is_absolute():
-                        g[k] = str((DATASETS_DIR / g[k]).resolve())  # path relative to DATASETS_DIR
+                        g[k] = str((Path(SETTINGS["datasets_dir"]) / g[k]).resolve())  # path relative to datasets_dir
             final_data[s] += grounding_data
         # assign the first val dataset as currently only one validation set is supported
-        data["val"] = data["val"][0]
         final_data["val"] = final_data["val"][0]
         # NOTE: to make training work properly, set `nc` and `names`
-        final_data["nc"] = data["val"]["nc"]
-        final_data["names"] = data["val"]["names"]
+        final_data["nc"] = val_data["nc"]
+        final_data["names"] = val_data["names"]
         # NOTE: add path with lvis path
-        final_data["path"] = data["val"]["path"]
-        final_data["channels"] = data["val"]["channels"]
+        final_data["path"] = val_data["path"]
+        final_data["channels"] = val_data["channels"]
         self.data = final_data
         if self.args.single_cls:  # consistent with base trainer
             LOGGER.info("Overriding class names with single class.")
@@ -176,22 +176,17 @@ class WorldTrainerFromScratch(WorldTrainer):
             if self.args.single_cls:
                 d["names"] = {0: "object"}
                 d["nc"] = 1
-            self.training_data[d["train"]] = d
+            self.training_data[str(d["train"])] = d
         return final_data
 
     def plot_training_labels(self):
         """Skip label plotting for YOLO-World training."""
-        pass
 
     def final_eval(self):
         """Perform final evaluation and validation for the YOLO-World model.
 
         Configures the validator with appropriate dataset and split information before running evaluation.
-
-        Returns:
-            (dict): Dictionary containing evaluation metrics and results.
         """
-        val = self.args.data["val"]["yolo_data"][0]
-        self.validator.args.data = val
-        self.validator.args.split = "minival" if isinstance(val, str) and "lvis" in val else "val"
+        self.validator.args.data = self.args.data["val"]["yolo_data"][0]
+        self.validator.args.split = self.val_split
         return super().final_eval()

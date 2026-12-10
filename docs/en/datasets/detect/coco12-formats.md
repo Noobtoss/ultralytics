@@ -1,6 +1,13 @@
 ---
+title: COCO12-Formats Detection Dataset
 comments: true
-description: Explore the Ultralytics COCO12-Formats dataset, a test dataset featuring all 12 supported image formats (AVIF, BMP, DNG, HEIC, JP2, JPEG, JPG, MPO, PNG, TIF, TIFF, WebP) for validating image loading pipelines.
+creator:
+    name: Ultralytics
+    url: https://www.ultralytics.com
+license:
+    name: CC-BY-4.0
+    url: https://cocodataset.org/#termsofuse
+description: COCO12-Formats is a 12-image Ultralytics test dataset with one image per supported format, including AVIF, HEIC, JP2, and WebP, for validating image loading.
 keywords: COCO12-Formats, Ultralytics, dataset, image formats, object detection, YOLO, AVIF, BMP, DNG, HEIC, JP2, JPEG, PNG, TIFF, WebP, MPO
 ---
 
@@ -8,18 +15,20 @@ keywords: COCO12-Formats, Ultralytics, dataset, image formats, object detection,
 
 ## Introduction
 
-The [Ultralytics](https://www.ultralytics.com/) COCO12-Formats dataset is a specialized test dataset designed to validate image loading across all 12 supported image format extensions. It contains 12 images (6 for training, 6 for validation), each saved in a different format to ensure comprehensive testing of the image loading pipeline.
+The [Ultralytics](https://www.ultralytics.com) COCO12-Formats dataset is a specialized test dataset designed to validate image loading across 12 supported image format extensions. It contains 12 images (6 for training, 6 for validation), each saved in a different format to ensure comprehensive testing of the image loading pipeline.
 
-This dataset is invaluable for:
+This dataset is useful for:
 
-- **Testing image format support**: Verify that all supported formats load correctly
+- **Testing image format support**: Verify that common image formats load correctly
 - **CI/CD pipelines**: Automated testing of format compatibility
 - **Debugging**: Isolate format-specific issues in training pipelines
 - **Development**: Validate new format additions or changes
 
+When you manage datasets on [Ultralytics Platform](https://platform.ultralytics.com/ultralytics/datasets/coco12-formats), images in any of these formats are handled automatically—no manual conversion required.
+
 ## Supported Formats
 
-The dataset includes one image for each of the 12 supported format extensions defined in `ultralytics/data/utils.py`:
+The dataset includes one image for each of 12 of the 13 image format extensions in `IMG_FORMATS` (defined in `ultralytics/data/utils.py`); `.heif` is also supported but has no sample image:
 
 | Format | Extension | Description                          | Train/Val |
 | ------ | --------- | ------------------------------------ | --------- |
@@ -38,7 +47,7 @@ The dataset includes one image for each of the 12 supported format extensions de
 
 ## Dataset Structure
 
-```
+```text
 coco12-formats/
 ├── images/
 │   ├── train/          # 6 images (avif, bmp, dng, heic, jpeg, jpg)
@@ -61,45 +70,11 @@ The COCO12-Formats dataset is configured using a YAML file that defines dataset 
 
 ### Requirements
 
-Some formats require additional dependencies:
-
-```bash
-pip install pillow pillow-heif pillow-avif-plugin
-```
-
-#### AVIF System Library (Optional)
-
-For OpenCV to read AVIF files directly, `libavif` must be installed **before** building OpenCV:
-
-=== "macOS"
-
-    ```bash
-    brew install libavif
-    ```
-
-=== "Ubuntu/Debian"
-
-    ```bash
-    sudo apt install libavif-dev libavif-bin
-    ```
-
-=== "From Source"
-
-    ```bash
-    git clone -b v1.2.1 https://github.com/AOMediaCodec/libavif.git
-    cd libavif
-    cmake -B build -DAVIF_CODEC_AOM=SYSTEM -DAVIF_BUILD_APPS=ON
-    cmake --build build --config Release --parallel
-    sudo cmake --install build
-    ```
-
-!!! note
-
-    The pip-installed `opencv-python` package may not include AVIF support since it's pre-built. Ultralytics uses Pillow with `pillow-avif-plugin` as a fallback for AVIF images when OpenCV lacks support.
+No manual setup is needed. [OpenCV](https://www.ultralytics.com/glossary/opencv) reads most formats directly, and Ultralytics falls back to Pillow for AVIF, HEIC, and HEIF. AVIF is decoded natively by Pillow 11.3 or newer, so upgrade Pillow if AVIF files fail to load, and HEIC/HEIF decoding installs the lightweight `pi-heif` package automatically on first use.
 
 ## Usage
 
-To train a YOLO model on the COCO12-Formats dataset, use the following examples:
+The COCO12-Formats dataset (1 MB) downloads automatically the first time you start training. To train a [YOLO26n](https://platform.ultralytics.com/ultralytics/yolo26/yolo26n) model on the COCO12-Formats dataset, use the following examples:
 
 !!! example "Train Example"
 
@@ -111,7 +86,7 @@ To train a YOLO model on the COCO12-Formats dataset, use the following examples:
         # Load a pretrained YOLO model
         model = YOLO("yolo26n.pt")
 
-        # Train on COCO12-Formats to test all image formats
+        # Train on COCO12-Formats to test 12 supported image formats
         results = model.train(data="coco12-formats.yaml", epochs=1, imgsz=640)
         ```
 
@@ -126,11 +101,7 @@ To train a YOLO model on the COCO12-Formats dataset, use the following examples:
 
 ### AVIF (AV1 Image File Format)
 
-AVIF is a modern image format based on the AV1 video codec, offering excellent compression. Requires `pillow-avif-plugin`:
-
-```bash
-pip install pillow-avif-plugin
-```
+AVIF is a modern image format based on the AV1 video codec, offering excellent compression. Ultralytics decodes it through Pillow 11.3 or newer when OpenCV lacks AVIF support, with no extra packages required.
 
 ### DNG (Digital Negative)
 
@@ -138,15 +109,21 @@ DNG is Adobe's open RAW format based on TIFF. For testing purposes, the dataset 
 
 ### JP2 (JPEG 2000)
 
-JPEG 2000 is a wavelet-based image compression standard offering better compression and quality than traditional JPEG. Commonly used in medical imaging (DICOM), geospatial applications, and digital cinema. Natively supported by both OpenCV and Pillow.
+JPEG 2000 is a wavelet-based image compression standard offering better compression and quality than traditional JPEG. It is commonly used in medical imaging (DICOM), geospatial applications, and digital cinema, and is natively supported by both OpenCV and Pillow.
 
 ### MPO (Multi-Picture Object)
 
 MPO files are used for stereoscopic (3D) images. The dataset stores standard JPEG data with the `.mpo` extension for format testing.
 
-### HEIC (High Efficiency Image Coding)
+### TIFF (Tagged Image File Format)
 
-HEIC requires the `pillow-heif` package for proper encoding:
+Standard YOLO detection training loads `.tif` and `.tiff` images as `uint8`. When the source pixels are `uint16`, the image loader keeps the upper eight bits, as it does for 16-bit PNGs. If your sensor uses only part of the 16-bit intensity range, such as 12-bit data whose values up to 4095 load as 0 to 15, scale that range to 8-bit values before training and apply the same scaling to images you predict on.
+
+### HEIC / HEIF (High Efficiency Image File Format)
+
+Both `.heic` and `.heif` extensions reference the same ISO/IEC 23008-12 container. By convention, `.heic` denotes HEVC-encoded HEIF files (the variant produced by Apple devices), while `.heif` is the broader umbrella extension.
+
+Ultralytics decodes both via the OpenCV → Pillow fallback in `ultralytics/utils/patches.py`, which auto-installs `pi-heif` (lightweight, decode-only) on first use — no manual setup required for reading. To produce HEIC/HEIF files yourself (e.g., re-encoding sample images), install the full `pillow-heif` package, which includes encoders:
 
 ```bash
 pip install pillow-heif
@@ -160,8 +137,8 @@ pip install pillow-heif
 from ultralytics import YOLO
 
 
-def test_all_image_formats():
-    """Test that all image formats load correctly."""
+def test_image_formats():
+    """Test that 12 supported image formats load correctly."""
     model = YOLO("yolo26n.pt")
     results = model.train(data="coco12-formats.yaml", epochs=1, imgsz=64)
     assert results is not None
@@ -174,17 +151,17 @@ from pathlib import Path
 
 from ultralytics.data.utils import IMG_FORMATS
 
-# Verify all formats are represented
+# Verify all dataset formats are supported
 dataset_dir = Path("datasets/coco12-formats/images")
 found_formats = {f.suffix[1:].lower() for f in dataset_dir.rglob("*.*")}
-assert found_formats == IMG_FORMATS, f"Missing formats: {IMG_FORMATS - found_formats}"
+assert found_formats <= IMG_FORMATS, f"Unsupported formats: {found_formats - IMG_FORMATS}"
 ```
 
 ## Citations and Acknowledgments
 
 If you use the COCO dataset in your research, please cite:
 
-!!! quote ""
+!!! quote "Citation"
 
     === "BibTeX"
 
@@ -203,7 +180,7 @@ If you use the COCO dataset in your research, please cite:
 
 ### What Is the COCO12-Formats Dataset Used For?
 
-The COCO12-Formats dataset is designed for testing image format compatibility in Ultralytics YOLO training pipelines. It ensures all 12 supported image formats (AVIF, BMP, DNG, HEIC, JP2, JPEG, JPG, MPO, PNG, TIF, TIFF, WebP) load and process correctly.
+The COCO12-Formats dataset is designed for testing image format compatibility in Ultralytics YOLO training pipelines. It ensures 12 supported image formats (AVIF, BMP, DNG, HEIC, JP2, JPEG, JPG, MPO, PNG, TIF, TIFF, WebP) load and process correctly.
 
 ### Why Test Multiple Image Formats?
 
@@ -215,5 +192,4 @@ Different image formats have unique characteristics (compression, bit depth, col
 
 ### Which Formats Require Special Dependencies?
 
-- **AVIF**: Requires `pillow-avif-plugin`
-- **HEIC**: Requires `pillow-heif`
+None need manual installation. AVIF is decoded natively by Pillow 11.3 or newer, and HEIC/HEIF decoding installs `pi-heif` automatically on first use. Install the full `pillow-heif` package only if you need to write HEIC/HEIF files yourself.

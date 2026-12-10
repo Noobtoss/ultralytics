@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import types
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import torch
-import torch.nn as nn
+from torch import nn
 
-from ultralytics.utils import LOGGER
+from ultralytics.nn.modules import Detect
+from ultralytics.utils import LOGGER, PREDICT_IOU
+from ultralytics.utils.checks import check_requirements
 
 
 class IOSDetectModel(nn.Module):
@@ -36,7 +40,15 @@ class IOSDetectModel(nn.Module):
             )
 
     def forward(self, x: torch.Tensor):
-        """Normalize predictions of object detection model with input size-dependent factors."""
+        """Normalize predictions of object detection model with input size-dependent factors.
+
+        Args:
+            x (torch.Tensor): Input image tensor with shape (B, C, H, W).
+
+        Returns:
+            cls (torch.Tensor): Class scores, padded to a multiple of 80 classes for MLProgram.
+            xywh (torch.Tensor): xywh boxes normalized to [0, 1] by image size.
+        """
         xywh, cls = self.model(x)[0].transpose(0, 1).split((4, self.nc), 1)
         if self.mlprogram and self.nc % 80 != 0:  # NMS bug https://github.com/ultralytics/ultralytics/issues/22309
             pad_length = int(((self.nc + 79) // 80) * 80) - self.nc  # pad class length to multiple of 80
@@ -49,7 +61,7 @@ def pipeline_coreml(
     output_shape: tuple[int, ...],
     metadata: dict,
     mlmodel: bool = False,
-    iou: float = 0.45,
+    iou: float = PREDICT_IOU,
     conf: float = 0.25,
     agnostic_nms: bool = False,
     weights_dir: Path | str | None = None,
@@ -58,18 +70,18 @@ def pipeline_coreml(
     """Create CoreML pipeline with NMS for YOLO detection models.
 
     Args:
-        model: CoreML model.
+        model (ct.models.MLModel): CoreML detection model to combine with an NMS stage.
         output_shape (tuple[int, ...]): Output shape tuple from the exporter.
         metadata (dict): Model metadata.
         mlmodel (bool): Whether the model is an MLModel (vs MLProgram).
-        iou (float): IoU threshold for NMS.
+        iou (float): IoU threshold for NMS; the exporter passes its `iou` arg.
         conf (float): Confidence threshold for NMS.
         agnostic_nms (bool): Whether to use class-agnostic NMS.
         weights_dir (Path | str | None): Weights directory for MLProgram models.
         prefix (str): Prefix for log messages.
 
     Returns:
-        CoreML pipeline model.
+        (ct.models.MLModel): CoreML pipeline model with NMS.
     """
     import coremltools as ct
 
@@ -88,13 +100,11 @@ def pipeline_coreml(
     if len(names) != nc:  # Hack fix for MLProgram NMS bug https://github.com/ultralytics/ultralytics/issues/22309
         names = {**names, **{i: str(i) for i in range(len(names), nc)}}
 
-    model = ct.models.MLModel(spec, weights_dir=weights_dir, skip_model_load=True)
-
     # Create NMS protobuf
     nms_spec = ct.proto.Model_pb2.Model()
     nms_spec.specificationVersion = spec.specificationVersion
     for i in range(len(outs)):
-        decoder_output = model._spec.description.output[i].SerializeToString()
+        decoder_output = spec.description.output[i].SerializeToString()
         nms_spec.description.input.add()
         nms_spec.description.input[i].ParseFromString(decoder_output)
         nms_spec.description.output.add()
@@ -136,16 +146,17 @@ def pipeline_coreml(
         ],
         output_features=output_names,
     )
-    pipeline.add_model(model)
+    pipeline.add_model(spec)
     pipeline.add_model(nms_model)
 
     # Correct datatypes
-    pipeline.spec.description.input[0].ParseFromString(model._spec.description.input[0].SerializeToString())
+    pipeline.spec.description.input[0].ParseFromString(spec.description.input[0].SerializeToString())
     pipeline.spec.description.output[0].ParseFromString(nms_model._spec.description.output[0].SerializeToString())
     pipeline.spec.description.output[1].ParseFromString(nms_model._spec.description.output[1].SerializeToString())
 
     # Update metadata
     pipeline.spec.specificationVersion = spec.specificationVersion
+    pipeline.spec.description.metadata.CopyFrom(spec.description.metadata)
     pipeline.spec.description.metadata.userDefined.update(
         {"IoU threshold": str(nms.iouThreshold), "Confidence threshold": str(nms.confidenceThreshold)}
     )
@@ -163,6 +174,11 @@ def pipeline_coreml(
     return model
 
 
+def _coreml_gather(self, x: torch.Tensor, index: torch.Tensor) -> torch.Tensor:
+    """Select index (batch, k) rows of x along dim 1, keeping the indices int32 through MIL."""
+    return x[torch.arange(x.shape[0])[..., None], index]
+
+
 def torch2coreml(
     model: nn.Module,
     inputs: list,
@@ -170,8 +186,7 @@ def torch2coreml(
     classifier_names: list[str] | None,
     output_file: Path | str | None = None,
     mlmodel: bool = False,
-    half: bool = False,
-    int8: bool = False,
+    quantize: int | str | None = None,
     metadata: dict | None = None,
     prefix: str = "",
 ) -> Any:
@@ -184,8 +199,8 @@ def torch2coreml(
         classifier_names (list[str] | None): Class names for classifier config, or None if not a classifier.
         output_file (Path | str | None): Output file path, or None to skip saving.
         mlmodel (bool): Whether to export as ``.mlmodel`` (neural network) instead of ``.mlpackage`` (ML program).
-        half (bool): Whether to quantize to FP16.
-        int8 (bool): Whether to quantize to INT8.
+        quantize (int | str | None): Precision scheme, e.g. 16 for FP16 or 8/``"w8a16"`` for 8-bit weights (linear
+            quantization for neural networks, k-means palettization for ML programs).
         metadata (dict | None): Metadata to embed in the CoreML model.
         prefix (str): Prefix for log messages.
 
@@ -195,32 +210,58 @@ def torch2coreml(
     import coremltools as ct
 
     LOGGER.info(f"\n{prefix} starting export with coremltools {ct.__version__}...")
-    ts = torch.jit.trace(model.eval(), im, strict=False)  # TorchScript model
+    for m in model.modules():  # MIL types int64 gather indices as fp32 and then rejects them
+        if isinstance(m, Detect):
+            m._gather = types.MethodType(_coreml_gather, m)
+    # skip re-trace check, like other exports
+    ts = torch.jit._trace.trace(model.eval(), im, strict=False, check_trace=False)
+    bits = 8 if quantize in {8, "w8a16"} else 16 if quantize == 16 else 32
 
     # Based on apple's documentation it is better to leave out the minimum_deployment target and let that get set
-    # Internally based on the model conversion and output type.
+    # internally based on the model conversion and output type.
     # Setting minimum_deployment_target >= iOS16 will require setting compute_precision=ct.precision.FLOAT32.
     # iOS16 adds in better support for FP16, but none of the CoreML NMS specifications handle FP16 as input.
-    ct_model = ct.convert(
-        ts,
-        inputs=inputs,
-        classifier_config=ct.ClassifierConfig(classifier_names) if classifier_names else None,
-        convert_to="neuralnetwork" if mlmodel else "mlprogram",
-        skip_model_load=True,
-    )
-    bits, mode = (8, "kmeans") if int8 else (16, "linear") if half else (32, None)
-    if bits < 32:
-        if "kmeans" in mode:
-            from ultralytics.utils.checks import check_requirements
+    convert_kwargs = {
+        "inputs": inputs,
+        "classifier_config": ct.ClassifierConfig(classifier_names) if classifier_names else None,
+        "convert_to": "neuralnetwork" if mlmodel else "mlprogram",
+        "skip_model_load": True,
+    }
+    if not mlmodel:
+        # ML Program conversion defaults to FP16. Pin FP32 unless FP16/INT8 was requested.
+        from ultralytics.engine.exporter import NMSModel
+        from ultralytics.nn.modules.head import RTDETRDecoder
 
-            check_requirements("scikit-learn")  # scikit-learn package required for k-means quantization
+        if bits == 32:
+            convert_kwargs["compute_precision"] = ct.precision.FLOAT32
+        elif any(isinstance(m, RTDETRDecoder) for m in model.modules()):
+            # RT-DETR decoder class logits and deformable-sampling indices drift in fp16; pin those op types to fp32.
+            fp32_ops = {"linear", "gather", "gather_nd", "gather_along_axis"}
+            convert_kwargs["compute_precision"] = ct.transform.FP16ComputePrecision(
+                op_selector=lambda op: op.op_type not in fp32_ops
+            )
+        elif isinstance(model, NMSModel) and not model.obb:
+            # NMSModel's class-offset boxes lose their geometry in fp16 and duplicates survive NMS: pin its own box math
+            # (single-level torch scopes, unlike the wrapped model's ops) and torchvision NMS to fp32.
+            from coremltools.converters.mil.mil.scope import ScopeSource
+
+            nms_ops = [["div"], ["mul"], ["add"], ["cat"], ["torchvision::nms"]]
+            convert_kwargs["compute_precision"] = ct.transform.FP16ComputePrecision(
+                op_selector=lambda op: op.scopes[ScopeSource.TORCHSCRIPT_MODULE_TYPE] not in nms_ops
+            )
+    ct_model = ct.convert(ts, **convert_kwargs)
+    if bits < 32:
         if mlmodel:
-            ct_model = ct.models.neural_network.quantization_utils.quantize_weights(ct_model, bits, mode)
+            ct_model = ct.models.neural_network.quantization_utils.quantize_weights(ct_model, bits, "linear")
         elif bits == 8:  # mlprogram already quantized to FP16
+            check_requirements("scikit-learn")  # scikit-learn package required for k-means quantization
             import coremltools.optimize.coreml as cto
 
             op_config = cto.OpPalettizerConfig(mode="kmeans", nbits=bits, weight_threshold=512)
-            config = cto.OptimizationConfig(global_config=op_config)
+            # k-means rejects non-finite weights such as RT-DETR's inf-masked anchors, so leave those unpalettized
+            consts = ct_model._mil_program.find_ops(op_type="const")
+            skip = {op.name: None for op in consts if np.size(op.val.val) > 512 and not np.isfinite(op.val.val).all()}
+            config = cto.OptimizationConfig(global_config=op_config, op_name_configs=skip)
             ct_model = cto.palettize_weights(ct_model, config=config)
 
     m = dict(metadata or {})  # copy to avoid mutating original
@@ -231,13 +272,5 @@ def torch2coreml(
     ct_model.user_defined_metadata.update({k: str(v) for k, v in m.items()})
 
     if output_file is not None:
-        try:
-            ct_model.save(str(output_file))  # save *.mlpackage
-        except Exception as e:
-            LOGGER.warning(
-                f"{prefix} CoreML export to *.mlpackage failed ({e}), reverting to *.mlmodel export. "
-                f"Known coremltools Python 3.11 and Windows bugs https://github.com/apple/coremltools/issues/1928."
-            )
-            output_file = Path(output_file).with_suffix(".mlmodel")
-            ct_model.save(str(output_file))
+        ct_model.save(str(output_file))  # save *.mlpackage or *.mlmodel
     return ct_model

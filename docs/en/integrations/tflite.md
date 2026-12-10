@@ -1,208 +1,167 @@
 ---
+title: TFLite Export for Edge (Deprecated)
 comments: true
-description: Learn how to convert YOLO26 models to TFLite for edge device deployment. Optimize performance and ensure seamless execution on various platforms.
-keywords: YOLO26, TFLite, model export, TensorFlow Lite, edge devices, deployment, Ultralytics, machine learning, on-device inference, model optimization
+description: YOLO TFLite (TensorFlow Lite) export is now LiteRT. See what format="tflite" exports since Ultralytics 8.4.83, how the .tflite file changed, and how to migrate.
+keywords: YOLO26, TFLite, TensorFlow Lite, TFLite export, format=tflite, LiteRT, model export, edge devices, deployment, Ultralytics, machine learning, on-device inference, model optimization
 ---
 
-# A Guide on YOLO26 Model Export to TFLite for Deployment
+# TFLite Model Export for Deployment (Deprecated)
 
-<p align="center">
-  <img width="75%" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/tflite-logo.avif" alt="TensorFlow Lite edge deployment framework">
-</p>
+TensorFlow Lite (TFLite) is now called [LiteRT](litert.md), and both names refer to the same `.tflite` model file format. Since Ultralytics 8.4.83, `format="tflite"` is a deprecated name for `format="litert"`: the export logs a warning and writes a LiteRT model. To migrate, export with `format="litert"` and update code that reads the file: for YOLO26n it is now `yolo26n.tflite`, takes a channels-first `(1, 3, 640, 640)` input, and returns raw predictions unless you pass `nms=False`. The sections below give the details, and the [LiteRT page](litert.md) documents the current export in full.
 
-Deploying [computer vision](https://www.ultralytics.com/glossary/computer-vision-cv) models on edge devices or embedded devices requires a format that can ensure seamless performance.
+## What Changed
 
-The TensorFlow Lite or TFLite export format allows you to optimize your [Ultralytics YOLO26](https://github.com/ultralytics/ultralytics) models for tasks like [object detection](https://www.ultralytics.com/glossary/object-detection) and [image classification](https://www.ultralytics.com/glossary/image-classification) in edge device-based applications. In this guide, we'll walk through the steps for converting your models to the TFLite format, making it easier for your models to perform well on various edge devices.
+The table compares the export of the official YOLO26n checkpoint in Ultralytics 8.4.82, the last release with the earlier TFLite export, and in Ultralytics 8.4.215. Both exports ran on Linux x86-64 with Python 3.12.
 
-## Why Should You Export to TFLite?
+| Property                           | Ultralytics 8.4.82: `format="tflite"`                                                                                                                                                       | Ultralytics 8.4.215: `format="tflite"` or `"litert"`                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Converter                          | `onnx2tf`, from an ONNX file through a TensorFlow SavedModel                                                                                                                                | `litert-torch`, directly from the PyTorch model                                                           |
+| Packages the first export installs | TensorFlow, `onnx2tf`, `tf_keras`, ONNX, ONNX Runtime, and more                                                                                                                             | `litert-torch`, `ai-edge-litert`, `ai-edge-quantizer`, and their dependencies, such as JAX; no TensorFlow |
+| Returned file                      | `yolo26n_saved_model/yolo26n_float32.tflite`                                                                                                                                                | `yolo26n.tflite`, next to the checkpoint                                                                  |
+| Other files written                | The SavedModel and `yolo26n_float16.tflite` in the same directory, and `yolo26n.onnx` next to the checkpoint                                                                                | None                                                                                                      |
+| `quantize=16`                      | Returns `yolo26n_saved_model/yolo26n_float16.tflite`                                                                                                                                        | Stops with an error                                                                                       |
+| `quantize=8`                       | Returns `yolo26n_saved_model/yolo26n_int8.tflite`, with INT8 weights and floating-point activations, and also writes `yolo26n_integer_quant.tflite` and `yolo26n_full_integer_quant.tflite` | Returns `yolo26n_int8.tflite`, with INT8 weights and activations                                          |
+| Input                              | `(1, 640, 640, 3)`, channels last (NHWC)                                                                                                                                                    | `(1, 3, 640, 640)`, channels first (NCHW)                                                                 |
+| Default output                     | `(1, 300, 6)`: NMS-free rows with box coordinates normalized to 0-1                                                                                                                         | `(1, 84, 8400)`: raw predictions that need NMS                                                            |
+| Output with `nms=False`            | Same as the default                                                                                                                                                                         | `(1, 1000, 6)`: NMS-free rows with box coordinates in input pixels                                        |
+| Output with `nms=True`             | Same as the default, with the warning `'nms=True' is not available for end2end models. Forcing 'nms=False'.` A YOLO11n export returns `(1, 300, 6)` from NMS embedded in the model          | The raw output, with a warning that `format=litert` does not support embedded NMS                         |
 
-Introduced by Google in May 2017 as part of their TensorFlow framework, [TensorFlow Lite](https://ai.google.dev/edge/litert), or TFLite for short, is an open-source deep learning framework designed for on-device inference, also known as [edge computing](https://www.ultralytics.com/glossary/edge-computing). It gives developers the necessary tools to execute their trained models on mobile, embedded, and IoT devices, as well as traditional computers.
+In both releases the class names, task, and image size are stored inside the `.tflite` file as a `metadata.json` entry.
 
-TensorFlow Lite is compatible with a wide range of platforms, including embedded Linux, Android, iOS, and microcontrollers (MCUs). Exporting your model to TFLite makes your applications faster, more reliable, and capable of running offline.
+## Behavior Since 8.4.83
 
-## Key Features of TFLite Models
+A Python or CLI export with `format="tflite"`, such as `yolo export model=yolo26n.pt format=tflite`, first logs this warning:
 
-TFLite models offer a wide range of key features that enable on-device machine learning by helping developers run their models on mobile, embedded, and edge devices:
+```text
+WARNING ⚠️ format='tflite' is deprecated as of 8.4.83 and has been replaced by the unified Google LiteRT format. Exporting format='litert' instead. See https://docs.ultralytics.com/integrations/litert
+```
 
-- **On-device Optimization**: TFLite optimizes for on-device ML, reducing latency by processing data locally, enhancing privacy by not transmitting personal data, and minimizing model size to save space.
+It then runs the LiteRT export and writes `yolo26n.tflite` next to the checkpoint. Releases 8.4.83 to 8.4.141 had an `end2end` argument and defaulted to `nms=False`, so their YOLO26 exports kept the NMS-free `(1, 300, 6)` output by default.
 
-- **Multiple Platform Support**: TFLite offers extensive platform compatibility, supporting Android, iOS, embedded Linux, and microcontrollers.
+- **Same model**: for FP32 and `quantize="w8a32"`, the model data in the file is byte-identical to the one `format="litert"` writes, and the two files differ only in the export time stored in the metadata. A calibrated `quantize=8` or `"w8a16"` export has the same size with both values, and its bytes can differ from one run to the next: `quantize=8` runs with the same value differed too.
+- **Arguments and errors**: the arguments, checks, and messages are those of [LiteRT](litert.md#export-arguments), and the messages name `litert`: `quantize=16`, for example, stops with `quantize=16 (FP16) is not supported; format='litert' supports quantize=8 (INT8), 'w8a16' (INT8 weights + INT16 activations), 'w8a32' (dynamic INT8), 32 or None (FP32).`
+- **Earlier precision flags**: `int8=True` still selects `quantize=8` and writes `yolo26n_int8.tflite`; `half=True` selects `quantize=16` and stops with the same message.
+- **Export host**: the export runs on Linux x86-64 and on macOS with Apple silicon, with Python 3.10 or newer. On Windows and on Linux ARM64, such as a Raspberry Pi, it stops with `LiteRT export only supported on Linux x86 and macOS`.
+- **Packages**: the first export installs `litert-torch`, `ai-edge-litert`, and `ai-edge-quantizer`. After a plain `pip install ultralytics`, that install can replace PyTorch and [stop the first export](litert.md#limitations-and-troubleshooting); installing `ultralytics[export-litert]` beforehand avoids it.
+- **TF.js**: `format="tfjs"` is deprecated in the same way and writes the same `yolo26n.tflite` instead of a `yolo26n_web_model/` directory. See the [TF.js page](tfjs.md).
 
-- **Diverse Language Support**: TFLite is compatible with various programming languages, including Java, Swift, Objective-C, C++, and Python.
+## Migrate to LiteRT
 
-- **High Performance**: Achieves superior performance through hardware acceleration and model optimization.
+Install the LiteRT export packages with `pip install "ultralytics[export-litert]"`, then replace the `format` value:
 
-## Deployment Options in TFLite
+!!! example "Export"
 
-Before we look at the code for exporting YOLO26 models to the TFLite format, let's understand how TFLite models are normally used.
+    === "Python"
 
-TFLite offers various on-device deployment options for machine learning models, including:
+        ```python
+        from ultralytics import YOLO
 
-- **Deploying with Android and iOS**: Both Android and iOS applications with TFLite can analyze edge-based camera feeds and sensors to detect and identify objects. TFLite also offers native iOS libraries written in [Swift](https://github.com/tensorflow/tensorflow/tree/master/tensorflow/lite/swift) and [Objective-C](https://github.com/tensorflow/tensorflow/tree/master/tensorflow/lite/objc). The architecture diagram below shows the process of deploying a trained model onto Android and iOS platforms using TensorFlow Lite.
+        # Load a YOLO26 model
+        model = YOLO("yolo26n.pt")
 
- <p align="center">
-  <img width="75%" src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/architecture-diagram-tflite-deployment.avif" alt="TensorFlow Lite deployment architecture for mobile">
-</p>
-
-- **Implementing with Embedded Linux**: If running inferences on a [Raspberry Pi](https://www.raspberrypi.org/) using the [Ultralytics Guide](../guides/raspberry-pi.md) does not meet the speed requirements for your use case, you can use an exported TFLite model to accelerate inference times. Additionally, it's possible to further improve performance by utilizing a [Coral Edge TPU device](https://developers.google.com/coral).
-
-- **Deploying with Microcontrollers**: TFLite models can also be deployed on microcontrollers and other devices with only a few kilobytes of memory. The core runtime just fits in 16 KB on an Arm Cortex M3 and can run many basic models. It doesn't require operating system support, any standard C or C++ libraries, or dynamic memory allocation.
-
-## Export to TFLite: Converting Your YOLO26 Model
-
-You can improve on-device model execution efficiency and optimize performance by converting your models to TFLite format.
-
-### Installation
-
-To install the required packages, run:
-
-!!! tip "Installation"
+        # Export the model to LiteRT format
+        model.export(format="litert")  # creates 'yolo26n.tflite'
+        ```
 
     === "CLI"
 
         ```bash
-        # Install the required package for YOLO26
-        pip install ultralytics
+        # Export a YOLO26n PyTorch model to LiteRT format
+        yolo export model=yolo26n.pt format=litert # creates 'yolo26n.tflite'
         ```
 
-For detailed instructions and best practices related to the installation process, check our [Ultralytics Installation guide](../quickstart.md). While installing the required packages for YOLO26, if you encounter any difficulties, consult our [Common Issues guide](../guides/yolo-common-issues.md) for solutions and tips.
+For prediction, validation, and the version requirements, see the [LiteRT quickstart](litert.md#quickstart). Code that reads the `.tflite` file itself needs these changes:
 
-### Usage
+- **File path**: load `yolo26n.tflite` instead of `yolo26n_saved_model/yolo26n_float32.tflite`.
+- **Input**: pass the images as `(batch, 3, height, width)`, channels first, instead of `(batch, height, width, 3)`. The values stay RGB `float32` scaled to 0-1.
+- **Output of YOLO26 detection models**: pass `nms=False` and `max_det=300` to keep the `(1, 300, 6)` rows of `x1, y1, x2, y2, score, class` in FP32 and `quantize="w8a32"` exports. Their box coordinates are now in input pixels, not normalized to 0-1. Exports without `nms`, and `quantize=8` and `"w8a16"` exports also with `nms=False`, write the raw `(1, 84, 8400)` output, which needs NMS and has box values normalized to 0-1. The other tasks have other shapes, see [Output Format](litert.md#output-format).
+- **Embedded NMS**: `nms=True`, which embedded NMS in the earlier YOLO11 export and returned `(1, 300, 6)`, now writes the raw output. Run NMS in your own code, or load the file with `YOLO()`, which applies it.
+- **`quantize=16`**: export FP32 instead. LiteRT has [no FP16 export](litert.md#quantization).
+- **`quantize=8`**: the `yolo26n_int8.tflite` that the earlier export returned kept INT8 weights with floating-point activations. `quantize="w8a32"` is the scheme of that kind now, and `quantize=8` also quantizes the activations, calibrated on `data`, and writes the raw output. See [Quantization](litert.md#quantization).
+- **Full-integer files**: the earlier `quantize=8` export also wrote `yolo26n_full_integer_quant.tflite` with `int8` input and output. All four current precisions keep `float32` input and output. For a Coral accelerator, use the [Edge TPU export](edge-tpu.md).
+- **Tensor names**: the input and output of the float files were named `images` and `Identity`. Read tensors by index, not by name.
 
-All [Ultralytics YOLO26 models](../models/index.md) are designed to support export out of the box, making it easy to integrate them into your preferred deployment workflow. You can [view the full list of supported export formats and configuration options](../modes/export.md) to choose the best setup for your application.
+## Load Earlier TFLite Files
 
-!!! example "Usage"
-
-    === "Python"
-
-          ```python
-          from ultralytics import YOLO
-
-          # Load the YOLO26 model
-          model = YOLO("yolo26n.pt")
-
-          # Export the model to TFLite format
-          model.export(format="tflite")  # creates 'yolo26n_float32.tflite'
-
-          # Load the exported TFLite model
-          tflite_model = YOLO("yolo26n_float32.tflite")
-
-          # Run inference
-          results = tflite_model("https://ultralytics.com/images/bus.jpg")
-          ```
-
-    === "CLI"
-
-          ```bash
-          # Export a YOLO26n PyTorch model to TFLite format
-          yolo export model=yolo26n.pt format=tflite # creates 'yolo26n_float32.tflite'
-
-          # Run inference with the exported model
-          yolo predict model='yolo26n_float32.tflite' source='https://ultralytics.com/images/bus.jpg'
-          ```
-
-### Export Arguments
-
-| Argument   | Type             | Default        | Description                                                                                                                                                                                                                                                      |
-| ---------- | ---------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`   | `str`            | `'tflite'`     | Target format for the exported model, defining compatibility with various deployment environments.                                                                                                                                                               |
-| `imgsz`    | `int` or `tuple` | `640`          | Desired image size for the model input. Can be an integer for square images or a tuple `(height, width)` for specific dimensions.                                                                                                                                |
-| `half`     | `bool`           | `False`        | Enables FP16 (half-precision) quantization, reducing model size and potentially speeding up inference on supported hardware.                                                                                                                                     |
-| `int8`     | `bool`           | `False`        | Activates INT8 quantization, further compressing the model and speeding up inference with minimal [accuracy](https://www.ultralytics.com/glossary/accuracy) loss, primarily for edge devices.                                                                    |
-| `nms`      | `bool`           | `False`        | Adds Non-Maximum Suppression (NMS), essential for accurate and efficient detection post-processing.                                                                                                                                                              |
-| `batch`    | `int`            | `1`            | Specifies export model batch inference size or the max number of images the exported model will process concurrently in `predict` mode.                                                                                                                          |
-| `data`     | `str`            | `'coco8.yaml'` | Path to the [dataset](https://docs.ultralytics.com/datasets/) configuration file (default: `coco8.yaml`), essential for quantization.                                                                                                                            |
-| `fraction` | `float`          | `1.0`          | Specifies the fraction of the dataset to use for INT8 quantization calibration. Allows for calibrating on a subset of the full dataset, useful for experiments or when resources are limited. If not specified with INT8 enabled, the full dataset will be used. |
-| `device`   | `str`            | `None`         | Specifies the device for exporting: CPU (`device=cpu`), MPS for Apple silicon (`device=mps`).                                                                                                                                                                    |
-
-For more details about the export process, visit the [Ultralytics documentation page on exporting](../modes/export.md).
-
-## Deploying Exported YOLO26 TFLite Models
-
-After successfully exporting your Ultralytics YOLO26 models to TFLite format, you can now deploy them. The primary and recommended first step for running a TFLite model is to use the `YOLO("model.tflite")` method, as outlined in the previous usage code snippet. However, for in-depth instructions on deploying your TFLite models in various other settings, take a look at the following resources:
-
-- **[Android](https://ai.google.dev/edge/litert/android)**: A quick start guide for integrating [TensorFlow](https://www.ultralytics.com/glossary/tensorflow) Lite into Android applications, providing easy-to-follow steps for setting up and running [machine learning](https://www.ultralytics.com/glossary/machine-learning-ml) models.
-
-- **[iOS](https://ai.google.dev/edge/litert/ios/quickstart)**: Check out this detailed guide for developers on integrating and deploying TensorFlow Lite models in iOS applications, offering step-by-step instructions and resources.
-
-- **[End-To-End Examples](https://github.com/tensorflow/examples/tree/master/lite/examples)**: This page provides an overview of various TensorFlow Lite examples, showcasing practical applications and tutorials designed to help developers implement TensorFlow Lite in their machine learning projects on mobile and edge devices.
-
-## Summary
-
-In this guide, we focused on how to export to TFLite format. By converting your Ultralytics YOLO26 models to TFLite model format, you can improve the efficiency and speed of YOLO26 models, making them more effective and suitable for edge computing environments.
-
-For further details on usage, visit the [TFLite official documentation](https://ai.google.dev/edge/litert).
-
-Also, if you're curious about other Ultralytics YOLO26 integrations, check out our [integration guide page](../integrations/index.md). You'll find plenty of helpful information and insights there.
-
-## FAQ
-
-### How do I export a YOLO26 model to TFLite format?
-
-To export a YOLO26 model to TFLite format, you can use the Ultralytics library. First, install the required package using:
-
-```bash
-pip install ultralytics
-```
-
-Then, use the following code snippet to export your model:
+`YOLO()` in the current release loads `.tflite` files that the earlier export wrote. It detects the channels-last layout from the input tensor and reads the class names, task, and image size from the `metadata.json` inside the file, so a file also loads after you move it out of `yolo26n_saved_model/`.
 
 ```python
 from ultralytics import YOLO
 
-# Load the YOLO26 model
-model = YOLO("yolo26n.pt")
+# Load a TFLite model exported with Ultralytics 8.4.82
+model = YOLO("yolo26n_saved_model/yolo26n_float32.tflite")
 
-# Export the model to TFLite format
-model.export(format="tflite")  # creates 'yolo26n_float32.tflite'
+# Run inference
+results = model("https://ultralytics.com/images/bus.jpg")
 ```
 
-For CLI users, you can achieve this with:
+The files of the Ultralytics 8.4.82 YOLO26n exports gave these results with `predict` on `bus.jpg` and `val` on [COCO8](../datasets/detect/coco8.md) in Ultralytics 8.4.215:
 
-```bash
-yolo export model=yolo26n.pt format=tflite # creates 'yolo26n_float32.tflite'
-```
+| File                                    | Written by    | Detections on `bus.jpg`           | mAP<sub>50-95</sub> on COCO8 |
+| --------------------------------------- | ------------- | --------------------------------- | ---------------------------- |
+| `yolo26n_float32.tflite`                | Every export  | The bus and four persons          | 0.687                        |
+| `yolo26n_float16.tflite`                | Every export  | The bus and four persons          | 0.658                        |
+| `yolo26n_int8.tflite`                   | `quantize=8`  | The bus and four persons          | 0.669                        |
+| `yolo26n_integer_quant.tflite`          | `quantize=8`  | Misplaced boxes                   | 0.040                        |
+| `yolo26n_full_integer_quant.tflite`     | `quantize=8`  | Misplaced boxes and wrong classes | 0.006                        |
+| `yolo26n.tflite`, exported with 8.4.215 | For reference | The bus and four persons          | 0.669                        |
 
-For more details, visit the [Ultralytics export guide](../modes/export.md).
+In the two `integer_quant` files of this NMS-free YOLO26n export, one quantization scale of 0.306 covers the box coordinates, the scores, and the class ids of the output, so box coordinates normalized to 0-1 take only a few distinct values. Use `yolo26n_int8.tflite` from the same directory, or export again. A YOLO11n file exported with `nms=True` in 8.4.82 also loaded and ran `predict` and `val`.
 
-### What are the benefits of using TensorFlow Lite for YOLO26 model deployment?
+## Measured Performance (historical)
 
-TensorFlow Lite (TFLite) is an open-source [deep learning](https://www.ultralytics.com/glossary/deep-learning-dl) framework designed for on-device inference, making it ideal for deploying YOLO26 models on mobile, embedded, and IoT devices. Key benefits include:
+!!! note "Frozen before/after migration record"
 
-- **On-device optimization**: Minimize latency and enhance privacy by processing data locally.
-- **Platform compatibility**: Supports Android, iOS, embedded Linux, and MCU.
-- **Performance**: Utilizes hardware acceleration to optimize model speed and efficiency.
+    These results were recorded with the Ultralytics Flutter plugin `0.6.8` and LiteRT `2.1.5` on Android 16/API 36
+    on a [Xiaomi 17](https://www.mi.com/global/product/xiaomi-17/) with 12 GB LPDDR5X memory. Its 3 nm
+    [Snapdragon 8 Elite Gen 5](https://www.qualcomm.com/smartphones/products/8-series/snapdragon-8-elite-gen-5)
+    (SM8850) has an 8-core Qualcomm Oryon CPU (2 Prime cores up to 4.6 GHz and 6 Performance cores up to 3.62 GHz),
+    Adreno GPU, and Hexagon NPU. These tables compare the legacy onnx2tf INT8 TFLite assets with candidate
+    litert-torch exports evaluated during the migration. The release assets were subsequently overwritten with the
+    standardized exports, so these numbers do **not** describe the current `v0.7.0` asset bytes. See the
+    [LiteRT performance tables](litert.md#measured-performance) for current measurements.
 
-To learn more, check out the [TFLite guide](https://ai.google.dev/edge/litert).
+Both formats ran in the same back-to-back GPU sweep at the input sizes shown. Each cell is the total time
+(preprocessing + inference + postprocessing), with the per-stage split beneath it; native logs confirmed that both
+formats delegated the complete graph to LiteRT OpenCL (`LITERT_CL`) on the Adreno GPU.
 
-### Is it possible to run YOLO26 TFLite models on Raspberry Pi?
+| Model        | Task     | size<br><sup>(pixels)</sup> | Legacy<br><sup>onnx2tf INT8 TFLite<br>(ms)</sup> | Candidate<br><sup>w8a32 LiteRT<br>(ms)</sup> |
+| ------------ | -------- | --------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| YOLO26n      | Detect   | 640                         | 14.0<br><sup>1.8 / 8.1 / 4.2</sup>               | **13.5**<br><sup>1.9 / 8.1 / 3.5</sup>       |
+| YOLO26n-seg  | Segment  | 640                         | 30.1<br><sup>1.9 / 20.3 / 8.0</sup>              | **28.6**<br><sup>1.8 / 20.1 / 6.7</sup>      |
+| YOLO26n-sem  | Semantic | 640                         | **26.4**<br><sup>1.9 / 16.4 / 8.1</sup>          | 32.9<br><sup>1.8 / 23.0 / 8.2</sup>          |
+| YOLO26n-cls  | Classify | 224                         | 3.5<br><sup>0.9 / 2.2 / 0.4</sup>                | **3.2**<br><sup>1.0 / 2.2 / 0.1</sup>        |
+| YOLO26n-pose | Pose     | 640                         | 17.4<br><sup>2.4 / 9.9 / 5.1</sup>               | **14.0**<br><sup>1.9 / 9.3 / 2.8</sup>       |
+| YOLO26n-obb  | OBB      | 640                         | 13.9<br><sup>3.0 / 8.3 / 2.7</sup>               | **13.0**<br><sup>2.9 / 7.9 / 2.3</sup>       |
 
-Yes, you can run YOLO26 TFLite models on Raspberry Pi to improve inference speeds. First, export your model to TFLite format as explained above. Then, use a tool like TensorFlow Lite Interpreter to execute the model on your Raspberry Pi.
+The same migration run also compared YOLO26n detect quantization formats. Inference is the comparable,
+format-dependent metric:
 
-For further optimizations, you might consider using [Coral Edge TPU](https://developers.google.com/coral). For detailed steps, refer to our [Raspberry Pi deployment guide](../guides/raspberry-pi.md) and the [Edge TPU integration guide](../integrations/edge-tpu.md).
+| Android format                    | GPU inference (ms) | GPU-compiles |
+| --------------------------------- | ------------------ | ------------ |
+| onnx2tf INT8 (legacy TFLite)      | **8.6**            | yes          |
+| LiteRT w8a32 (candidate)          | 8.4                | yes          |
+| LiteRT INT8 (`quantize=8`)        | 11.0               | yes          |
+| LiteRT FP32                       | 8.8                | yes          |
+| LiteRT w8a16 (`quantize="w8a16"`) | CPU fallback       | no           |
 
-### Can I use TFLite models on microcontrollers for YOLO26 predictions?
+In this run, w8a16 fell back to CPU at about 660 ms total versus about 17 ms for the GPU formats. These results
+motivated shipping `w8a32`, but delegate compatibility and performance depend on the device and runtime version.
+Benchmark the target device and confirm accelerator placement in its runtime logs.
 
-Yes, TFLite supports deployment on microcontrollers with limited resources. TFLite's core runtime requires only 16 KB of memory on an Arm Cortex M3 and can run basic YOLO26 models. This makes it suitable for deployment on devices with minimal computational power and memory.
+## Next Steps
 
-To get started, visit the [TFLite Micro for Microcontrollers guide](https://ai.google.dev/edge/litert/microcontrollers/overview).
+- **[LiteRT](litert.md)**: the current export, with its [quantization schemes](litert.md#quantization), [output format](litert.md#output-format), [Android, iOS, and browser deployment guides](litert.md#deployment-guides), [Intel GPU and NPU inference](litert.md#intel-gpu-and-npu-inference), and [current measurements](litert.md#measured-performance).
+- **[TF SavedModel](tf-savedmodel.md)**: `format="saved_model"` still converts through `onnx2tf`. Load its `yolo26n_saved_model/` directory with `YOLO()`, not the channels-last `.tflite` files that the current `format="saved_model"` export writes inside it. Unlike the files of the 8.4.82 `format="tflite"` export above, their raw `(1, 84, 8400)` output has box coordinates in input pixels, and `YOLO()` placed every box in the bottom-right image corner when it loaded such a `yolo26n_float32.tflite`.
+- **[Coral Edge TPU](edge-tpu.md)**: `format="edgetpu"` compiles a full-integer `.tflite` model for Coral accelerators.
+- **[MediaTek Dimensity](mediatek.md)**: Android deployment of LiteRT models on MediaTek phones.
 
-### What platforms are compatible with TFLite exported YOLO26 models?
+## FAQ
 
-TensorFlow Lite provides extensive platform compatibility, allowing you to deploy YOLO26 models on a wide range of devices, including:
+### Can I run a YOLO26 TFLite model on a Raspberry Pi?
 
-- **Android and iOS**: Native support through TFLite Android and iOS libraries.
-- **Embedded Linux**: Ideal for single-board computers such as Raspberry Pi.
-- **Microcontrollers**: Suitable for MCUs with constrained resources.
+Yes. Load the `.tflite` file with `YOLO("yolo26n.tflite")` on the board; the [Raspberry Pi guide](../guides/raspberry-pi.md#raspberry-pi-5-yolo26-benchmarks) lists LiteRT results on a Raspberry Pi 5. The export itself does not run on the board, because the LiteRT export needs Linux x86-64 or macOS: export on such a machine and copy the file over. For a Coral accelerator on the board, use the separate [Edge TPU export](edge-tpu.md).
 
-For more information on deployment options, see our detailed [deployment guide](#deploying-exported-yolo26-tflite-models).
+### Can I run a YOLO26 TFLite model on a microcontroller?
 
-### How do I troubleshoot common issues during YOLO26 model export to TFLite?
-
-If you encounter errors while exporting YOLO26 models to TFLite, common solutions include:
-
-- **Check package compatibility**: Ensure you're using compatible versions of Ultralytics and TensorFlow. Refer to our [installation guide](../quickstart.md).
-- **Model support**: Verify that the specific YOLO26 model supports TFLite export by checking the Ultralytics [export documentation page](../modes/export.md).
-- **Quantization issues**: When using INT8 quantization, make sure your dataset path is correctly specified in the `data` parameter.
-
-For additional troubleshooting tips, visit our [Common Issues guide](../guides/yolo-common-issues.md).
+Ultralytics does not test LiteRT exports with [LiteRT for Microcontrollers](https://developers.google.com/edge/litert/microcontrollers/overview). The smallest YOLO26n export, `quantize="w8a32"`, is a 2.9 MB file, and every precision keeps `float32` input and output. For STM32 microcontrollers, the [ST Edge AI export](stedgeai.md) writes a fully quantized INT8 model with `quantize=8` for the STMicroelectronics toolchain.

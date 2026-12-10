@@ -6,10 +6,10 @@ from abc import abstractmethod
 from pathlib import Path
 
 import torch
-import torch.nn as nn
 from PIL import Image
+from torch import nn
 
-from ultralytics.utils import checks
+from ultralytics.utils import SETTINGS, checks
 from ultralytics.utils.torch_utils import smart_inference_mode
 
 try:
@@ -37,12 +37,10 @@ class TextModel(nn.Module):
     @abstractmethod
     def tokenize(self, texts):
         """Convert input texts to tokens for model processing."""
-        pass
 
     @abstractmethod
     def encode_text(self, texts, dtype):
         """Encode tokenized texts into normalized feature vectors."""
-        pass
 
 
 class CLIP(TextModel):
@@ -80,7 +78,9 @@ class CLIP(TextModel):
             device (torch.device): Device to load the model on.
         """
         super().__init__()
-        self.model, self.image_preprocess = clip.load(size, device=device)
+        self.model, self.image_preprocess = clip.load(
+            size, device=device, download_root=str(Path(SETTINGS["weights_dir"]) / "clip")
+        )
         self.to(device)
         self.device = device
         self.eval()
@@ -284,12 +284,19 @@ class MobileCLIPTS(TextModel):
 
         Args:
             device (torch.device): Device to load the model on.
-            weight (str): Path to the TorchScript model weights.
+            weight (str): Path to the TorchScript model weights. Weights that also export `encode_image` (e.g.
+                `clip_b32_datacomp.ts`) enable `encode_image` and run in FP16 on CUDA and FP32 otherwise.
         """
         super().__init__()
         from ultralytics.utils.downloads import attempt_download_asset
 
-        self.encoder = torch.jit.load(attempt_download_asset(weight), map_location=device)
+        # torch>=2.16 removes the public torch.jit.load alias (pytorch/pytorch#203621); every torch defines it here
+        self.encoder = torch.jit._serialization.load(attempt_download_asset(weight), map_location=device)
+        if hasattr(self.encoder, "encode_image"):
+            from torchvision import transforms as T
+
+            self.image_preprocess = T.Compose([T.Resize((224, 224)), T.ToTensor()])
+            self.encoder.half() if torch.device(device).type == "cuda" else self.encoder.float()
         self.tokenizer = clip.clip.tokenize
         self.device = device
 
@@ -334,20 +341,38 @@ class MobileCLIPTS(TextModel):
         # NOTE: no need to do normalization here as it's embedded in the torchscript model
         return self.encoder(texts).to(dtype)
 
+    @smart_inference_mode()
+    def encode_image(self, image: torch.Tensor, dtype: torch.dtype = torch.float32) -> torch.Tensor:
+        """Encode preprocessed images into normalized feature vectors.
 
-def build_text_model(variant: str, device: torch.device = None) -> TextModel:
+        Args:
+            image (torch.Tensor): Images preprocessed with `image_preprocess`, shape (B, 3, 224, 224).
+            dtype (torch.dtype, optional): Data type for output features.
+
+        Returns:
+            (torch.Tensor): Normalized image feature vectors with L2 normalization applied.
+        """
+        return self.encoder.encode_image(image.to(next(self.encoder.parameters()).dtype)).to(dtype)
+
+
+def build_text_model(variant: str, device: torch.device | str | None = None) -> TextModel:
     """Build a text encoding model based on the specified variant.
 
     Args:
-        variant (str): Model variant in format "base:size" (e.g., "clip:ViT-B/32" or "mobileclip:s0").
-        device (torch.device, optional): Device to load the model on.
+        variant (str): Model variant in format "base:size" (e.g., "clip:ViT-B/32" or "mobileclip:blt"). The size is used
+            only for "clip"; "mobileclip" and "mobileclip2" always load their TorchScript text encoders
+            (`mobileclip_blt.ts` and `mobileclip2_b.ts`).
+        device (torch.device | str, optional): Device to load the model on.
 
     Returns:
         (TextModel): Instantiated text encoding model.
 
+    Raises:
+        ValueError: If the variant base is not 'clip', 'mobileclip', or 'mobileclip2'.
+
     Examples:
         >>> model = build_text_model("clip:ViT-B/32", device=torch.device("cuda"))
-        >>> model = build_text_model("mobileclip:s0", device=torch.device("cpu"))
+        >>> model = build_text_model("mobileclip:blt", device=torch.device("cpu"))
     """
     base, size = variant.split(":")
     if base == "clip":

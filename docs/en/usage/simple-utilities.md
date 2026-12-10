@@ -1,16 +1,16 @@
 ---
 comments: true
-description: Explore essential utilities in the Ultralytics package to speed up and enhance your workflows. Learn about data processing, annotations, conversions, and more.
+description: Reference for Ultralytics utilities, including SAM auto-annotation, COCO and mask to YOLO conversion, bounding box conversion, Annotator plotting and profiling.
 keywords: Ultralytics, utilities, data processing, auto annotation, YOLO, dataset conversion, bounding boxes, image compression, machine learning tools
 ---
 
 # Simple Utilities
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/code-with-perspective.avif" alt="YOLO model code with 3D perspective visualization">
+  <img src="https://cdn.ul.run/i/5d9620833417e6cd356b94012f84af36.avif" alt="YOLO model code with 3D perspective visualization">
 </p>
 
-The `ultralytics` package provides a variety of utilities to support, enhance, and accelerate your workflows. While there are many more available, this guide highlights some of the most useful ones for developers, serving as a practical reference for programming with Ultralytics tools.
+The `ultralytics` package provides many utilities for data preparation, box handling, plotting, and profiling. This guide highlights some of the most useful ones and serves as a practical reference for programming with Ultralytics tools.
 
 <p align="center">
   <br>
@@ -44,7 +44,7 @@ auto_annotate(
 This function does not return any value. For further details:
 
 - See the [reference section for `annotator.auto_annotate`](../reference/data/annotator.md#ultralytics.data.annotator.auto_annotate) for more insight on how the function operates.
-- Use in combination with the [function `segments2boxes`](#convert-segments-to-bounding-boxes) to generate object detection bounding boxes as well.
+- Use in combination with the [function `segments2boxes`](#convert-segments-to-bounding-boxes) to generate object detection [bounding boxes](https://www.ultralytics.com/glossary/bounding-box) as well.
 
 ### Visualize Dataset Annotations
 
@@ -68,23 +68,23 @@ visualize_image_annotations(
 
 ### Convert Segmentation Masks into YOLO Format
 
-![Segmentation Masks to YOLO Format](https://cdn.jsdelivr.net/gh/ultralytics/assets@main/docs/segmentation-masks-to-yolo-format.avif)
+![Segmentation Masks to YOLO Format](https://cdn.ul.run/i/f19e424efa2177fa76251d68ea5d1f73.avif)
 
-Use this to convert a dataset of segmentation mask images to the [Ultralytics YOLO](../models/yolo26.md) segmentation format. This function takes the directory containing the binary format mask images and converts them into YOLO segmentation format.
+Use this to convert a dataset of segmentation mask images to the [Ultralytics YOLO](../models/yolo26.md) segmentation format. This function takes a directory of grayscale mask images, where each pixel value is the class index + 1 and 0 is background, and converts them into YOLO segmentation format.
 
 The converted masks will be saved in the specified output directory.
 
 ```python
 from ultralytics.data.converter import convert_segment_masks_to_yolo_seg
 
-# The classes here is the total classes in the dataset.
-# for COCO dataset we have 80 classes.
+# `classes` is the total number of classes in the dataset.
+# For the COCO dataset, there are 80 classes.
 convert_segment_masks_to_yolo_seg(masks_dir="path/to/masks_dir", output_dir="path/to/output_dir", classes=80)
 ```
 
 ### Convert COCO into YOLO Format
 
-Use this to convert [COCO](https://docs.ultralytics.com/datasets/detect/coco/) JSON annotations into the YOLO format. For object detection (bounding box) datasets, set both `use_segments` and `use_keypoints` to `False`.
+Use this to convert [COCO](../datasets/detect/coco.md) JSON annotations into the YOLO format. For object detection (bounding box) datasets, set both `use_segments` and `use_keypoints` to `False`.
 
 ```python
 from ultralytics.data.converter import convert_coco
@@ -125,7 +125,7 @@ for box in results[0].boxes.xyxy.cpu():
 
 With existing `x y w h` bounding box data, convert to segments using the `yolo_bbox2segment` function. Organize the files for images and annotations as follows:
 
-```
+```text
 data
 |__ images
     ├─ 001.jpg
@@ -144,7 +144,7 @@ from ultralytics.data.converter import yolo_bbox2segment
 
 yolo_bbox2segment(
     im_dir="path/to/images",
-    save_dir=None,  # saved to "labels-segment" in images directory
+    save_dir=None,  # saved to "labels-segment" next to the images directory
     sam_model="sam_b.pt",
 )
 ```
@@ -153,7 +153,7 @@ yolo_bbox2segment(
 
 ### Convert Segments to Bounding Boxes
 
-If you have a dataset that uses the [segmentation dataset format](../datasets/segment/index.md), you can easily convert these into upright (or horizontal) bounding boxes (`x y w h` format) with this function.
+If you have a dataset that uses the [segmentation dataset format](../datasets/segment/index.md), you can convert them into upright (or horizontal) bounding boxes (`x y w h` format) with this function.
 
 ```python
 import numpy as np
@@ -162,16 +162,17 @@ from ultralytics.utils.ops import segments2boxes
 
 segments = np.array(
     [
-        [805, 392, 797, 400, ..., 808, 714, 808, 392],
-        [115, 398, 113, 400, ..., 150, 400, 149, 298],
-        [267, 412, 265, 413, ..., 300, 413, 299, 412],
-    ]
+        [805, 392, 797, 400, 812, 402, 808, 714, 808, 392],
+        [115, 398, 113, 400, 150, 410, 150, 400, 149, 298],
+        [267, 412, 265, 413, 300, 420, 300, 413, 299, 412],
+    ],
+    dtype=np.float32,
 )
 
 segments2boxes([s.reshape(-1, 2) for s in segments])
-# >>> array([[ 741.66, 631.12, 133.31, 479.25],
-#           [ 146.81, 649.69, 185.62, 502.88],
-#           [ 281.81, 636.19, 118.12, 448.88]],
+# >>> array([[804.5, 553. ,  15. , 322. ],
+#           [131.5, 354. ,  37. , 112. ],
+#           [282.5, 416. ,  35. ,   8. ]],
 #           dtype=float32) # xywh bounding boxes
 ```
 
@@ -181,7 +182,7 @@ To understand how this function works, visit the [reference page](../reference/u
 
 ### Image Compression
 
-Compress a single image file to a reduced size while preserving its aspect ratio and quality. If the input image is smaller than the maximum dimension, it will not be resized.
+Compress a single image file to a reduced-size JPEG while preserving its aspect ratio. By default the input file is overwritten, and images smaller than `max_dim` (default 1920 pixels) are not resized.
 
 ```python
 from pathlib import Path
@@ -194,7 +195,7 @@ for f in Path("path/to/dataset").rglob("*.jpg"):
 
 ### Auto-split Dataset
 
-Automatically split a dataset into `train`/`val`/`test` splits and save the resulting splits into `autosplit_*.txt` files. This function uses random sampling, which is excluded when using the [`fraction` argument for training](../modes/train.md#train-settings).
+Automatically split a dataset into `train`/`val`/`test` splits and save the resulting splits into `autosplit_*.txt` files. This utility creates persistent split files; the [`fraction` training argument](../modes/train.md#train-settings) instead selects a reproducible subset for a run.
 
 ```python
 from ultralytics.data.split import autosplit
@@ -210,7 +211,7 @@ See the [Reference page](../reference/data/split.md#ultralytics.data.split.autos
 
 ### Segment-polygon to Binary Mask
 
-Convert a single polygon (as a list) to a binary mask of the specified image size. The polygon should be in the form of `[N, 2]`, where `N` is the number of `(x, y)` points defining the polygon contour.
+Convert a single polygon (as a list) to a binary mask of the specified image size. The polygon should be a flat 1D array of `N` coordinates listing alternating `x, y` values defining the polygon contour.
 
 !!! warning
 
@@ -222,7 +223,7 @@ import numpy as np
 from ultralytics.data.utils import polygon2mask
 
 imgsz = (1080, 810)
-polygon = np.array([805, 392, 797, 400, ..., 808, 714, 808, 392])  # (238, 2)
+polygon = np.array([805, 392, 797, 400, ..., 808, 714, 808, 392])  # (N,) flat x, y coordinates
 
 mask = polygon2mask(
     imgsz,  # tuple
@@ -290,7 +291,7 @@ from ultralytics.utils.ops import scale_boxes
 
 image = cv.imread("ultralytics/assets/bus.jpg")
 h, w, c = image.shape
-resized = cv.resize(image, None, (), fx=1.2, fy=1.2)
+resized = cv.resize(image, None, fx=1.2, fy=1.2)
 new_h, new_w, _ = resized.shape
 
 xyxy_boxes = np.array(
@@ -385,7 +386,7 @@ Ultralytics includes an `Annotator` class for annotating various data types. It'
 
 #### Box Annotation
 
-!!! example "Python Examples using Ultralytics YOLO 🚀"
+!!! example "Python Examples Using Ultralytics YOLO"
 
     === "Horizontal Bounding Boxes"
 
@@ -437,11 +438,11 @@ Ultralytics includes an `Annotator` class for annotating various data types. It'
 
         from ultralytics.utils.plotting import Annotator, colors
 
-        obb_names = {10: "small vehicle"}
+        obb_names = {0: "plane", 9: "large vehicle"}
         obb_image = cv.imread("datasets/dota8/images/train/P1142__1024__0___824.jpg")
         obb_boxes = np.array(
             [
-                [0, 635, 560, 919, 719, 1087, 420, 803, 261],  # class-idx x1 y1 x2 y2 x3 y2 x4 y4
+                [0, 635, 560, 919, 719, 1087, 420, 803, 261],  # class-idx x1 y1 x2 y2 x3 y3 x4 y4
                 [0, 331, 19, 493, 260, 776, 70, 613, -171],
                 [9, 869, 161, 886, 147, 851, 101, 833, 115],
             ]
@@ -474,6 +475,8 @@ Also see the [`Annotator` Reference Page](../reference/utils/plotting.md#ultraly
 !!! example "Sweep Annotation using Ultralytics Utilities"
 
     ```python
+    import sys
+
     import cv2
     import numpy as np
 
@@ -487,7 +490,7 @@ Also see the [`Annotator` Reference Page](../reference/utils/plotting.md#ultraly
 
     if not cap.isOpened():
         print("Error: Could not open video.")
-        exit()
+        sys.exit()
 
     # Initialize the video writer object.
     w, h, fps = (int(cap.get(x)) for x in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT, cv2.CAP_PROP_FPS))
@@ -561,16 +564,12 @@ Also see the [`Annotator` Reference Page](../reference/utils/plotting.md#ultraly
     cv2.destroyAllWindows()
     ```
 
-Find additional details about the `sweep_annotator` method in our reference section [here](../reference/solutions/solutions.md#ultralytics.solutions.solutions.SolutionAnnotator.sweep_annotator).
+#### Adaptive Label Annotation
 
-#### Adaptive label Annotation
+`SolutionAnnotator.adaptive_label` draws a label whose shape is chosen with the `shape` argument (it replaces the older `circle_label` and `text_label` methods):
 
-!!! warning
-
-    Starting from **Ultralytics v8.3.167**, `circle_label` and `text_label` have been replaced by a unified `adaptive_label` function. You can now specify the annotation type using the `shape` argument:
-
-    * **Rectangle**: `annotator.adaptive_label(box, label=names[int(cls)], color=colors(cls, True), shape="rect")`
-    * **Circle**: `annotator.adaptive_label(box, label=names[int(cls)], color=colors(cls, True), shape="circle")`
+- **Rectangle**: `annotator.adaptive_label(box, label=names[int(cls)], color=colors(cls, True), shape="rect")`
+- **Circle**: `annotator.adaptive_label(box, label=names[int(cls)], color=colors(cls, True), shape="circle")`
 
 <p align="center">
   <br>
@@ -583,9 +582,9 @@ Find additional details about the `sweep_annotator` method in our reference sect
   <strong>Watch:</strong> In-Depth Guide to Text & Circle Annotations with Python Live Demos | Ultralytics Annotations 🚀
 </p>
 
-!!! example "Adaptive label Annotation using Ultralytics Utilities"
+!!! example "Adaptive Label Annotation Using Ultralytics Utilities"
 
-    === "[Circle Annotation](https://docs.ultralytics.com/reference/solutions/solutions/#ultralytics.solutions.solutions.SolutionAnnotator.adaptive_label)"
+    === "Circle Annotation"
 
         ```python
         import cv2
@@ -624,7 +623,7 @@ Find additional details about the `sweep_annotator` method in our reference sect
         cv2.destroyAllWindows()
         ```
 
-    === "[Text Annotation](https://docs.ultralytics.com/reference/solutions/solutions/#ultralytics.solutions.solutions.SolutionAnnotator.adaptive_label)"
+    === "Text Annotation"
 
         ```python
         import cv2
@@ -670,7 +669,7 @@ See the [`SolutionAnnotator` Reference Page](../reference/solutions/solutions.md
 
 ### Code Profiling
 
-Check the duration for code to run/process either using `with` or as a decorator.
+Measure how long code takes to run, using `Profile` as a context manager (`with`) or as a decorator.
 
 ```python
 from ultralytics.utils.ops import Profile
@@ -690,7 +689,7 @@ Need to programmatically use the supported [image or video formats](../modes/pre
 from ultralytics.data.utils import IMG_FORMATS, VID_FORMATS
 
 print(IMG_FORMATS)
-# {'avif', 'bmp', 'dng', 'heic', 'heif', 'jp2', 'jpeg', 'jpeg2000', 'jpg', 'mpo', 'png', 'tif', 'tiff', 'webp'}
+# {'avif', 'bmp', 'dng', 'heic', 'heif', 'jp2', 'jpeg', 'jpg', 'mpo', 'png', 'tif', 'tiff', 'webp'}
 
 print(VID_FORMATS)
 # {'asf', 'avi', 'gif', 'm4v', 'mkv', 'mov', 'mp4', 'mpeg', 'mpg', 'ts', 'wmv', 'webm'}
@@ -698,7 +697,7 @@ print(VID_FORMATS)
 
 ### Make Divisible
 
-Calculate the nearest whole number to `x` that is evenly divisible by `y`.
+Calculate the smallest whole number greater than or equal to `x` that is evenly divisible by `y`.
 
 ```python
 from ultralytics.utils.ops import make_divisible
@@ -713,7 +712,7 @@ make_divisible(7, 2)
 
 ### What utilities are included in the Ultralytics package to enhance machine learning workflows?
 
-The Ultralytics package includes utilities designed to streamline and optimize machine learning workflows. Key utilities include [auto-annotation](../reference/data/annotator.md#ultralytics.data.annotator.auto_annotate) for labeling datasets, converting [COCO](https://docs.ultralytics.com/datasets/detect/coco/) to YOLO format with [convert_coco](../reference/data/converter.md#ultralytics.data.converter.convert_coco), compressing images, and dataset auto-splitting. These tools reduce manual effort, ensure consistency, and enhance data processing efficiency.
+The Ultralytics package includes utilities for common [machine learning](https://www.ultralytics.com/glossary/machine-learning-ml) data and plotting tasks. Key utilities include [auto-annotation](../reference/data/annotator.md#ultralytics.data.annotator.auto_annotate) for labeling datasets, converting [COCO](../datasets/detect/coco.md) to YOLO format with [convert_coco](../reference/data/converter.md#ultralytics.data.converter.convert_coco), compressing images, auto-splitting datasets, converting box formats, and annotating images with the `Annotator` class.
 
 ### How can I use Ultralytics to auto-label my dataset?
 
@@ -731,7 +730,7 @@ auto_annotate(
 )
 ```
 
-For more details, check the [auto_annotate reference section](../reference/data/annotator.md#ultralytics.data.annotator.auto_annotate), or use [Ultralytics Platform](https://platform.ultralytics.com/) as a hosted, no-code alternative with click-based masking via [SAM 2.1](../models/sam-2.md) or [SAM 3](../models/sam-3.md), or predictions from pretrained and fine-tuned YOLO models for detect, segment, and OBB tasks.
+[Ultralytics Platform Smart Annotation](../platform/data/annotation.md#smart-annotation) is a hosted, no-code alternative to [`auto_annotate`](../reference/data/annotator.md#ultralytics.data.annotator.auto_annotate), with click-based masking via [SAM 2.1](../models/sam-2.md), [SAM 3](../models/sam-3.md), or [SAM 3.1](../models/sam-3.md#sam-31), predictions from pretrained and fine-tuned YOLO models for detect, segment, and OBB tasks, or class-prompted boxes from [vision language models](https://platform.ultralytics.com/models) ranked on the [VLM leaderboard](https://www.ultralytics.com/benchmarks/vlm).
 
 ### How do I convert COCO dataset annotations to YOLO format in Ultralytics?
 
@@ -752,7 +751,7 @@ For additional information, visit the [convert_coco reference page](../reference
 
 ### How can I analyze my dataset composition and distribution?
 
-[Ultralytics Platform](https://platform.ultralytics.com/) provides automatic dataset analytics: the `Charts` tab shows split distribution, top class counts, image-dimension histograms, and 2D heatmaps of annotation positions, helping you spot imbalances and outliers before training.
+[Ultralytics Platform](https://platform.ultralytics.com) provides automatic dataset analytics: the [`Charts` tab](../platform/data/datasets.md#charts-tab) shows split distribution, top class counts, image-dimension histograms, and 2D heatmaps of annotation positions, helping you spot imbalances and outliers before training.
 
 ### How can I convert bounding boxes to segments in Ultralytics?
 
@@ -763,7 +762,7 @@ from ultralytics.data.converter import yolo_bbox2segment
 
 yolo_bbox2segment(
     im_dir="path/to/images",
-    save_dir=None,  # saved to "labels-segment" in the images directory
+    save_dir=None,  # saved to "labels-segment" next to the images directory
     sam_model="sam_b.pt",
 )
 ```
