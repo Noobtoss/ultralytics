@@ -5,7 +5,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_n_1280": {
     "imgsz": 1280,
@@ -13,7 +13,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_s_640": {
     "imgsz": 640,
@@ -21,7 +21,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_s_1280": {
     "imgsz": 1280,
@@ -29,7 +29,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_m_640": {
     "imgsz": 640,
@@ -37,7 +37,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_m_1280": {
     "imgsz": 1280,
@@ -45,7 +45,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_l_640": {
     "imgsz": 640,
@@ -53,7 +53,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_l_1280": {
     "imgsz": 1280,
@@ -61,7 +61,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_x_640": {
     "imgsz": 640,
@@ -69,7 +69,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo11_x_1280": {
     "imgsz": 1280,
@@ -77,7 +77,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_n_640": {
     "imgsz": 640,
@@ -85,7 +85,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_n_1280": {
     "imgsz": 1280,
@@ -93,7 +93,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_s_640": {
     "imgsz": 640,
@@ -101,7 +101,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_s_1280": {
     "imgsz": 1280,
@@ -109,7 +109,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_m_640": {
     "imgsz": 640,
@@ -117,7 +117,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_m_1280": {
     "imgsz": 1280,
@@ -125,7 +125,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_l_640": {
     "imgsz": 640,
@@ -133,7 +133,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_l_1280": {
     "imgsz": 1280,
@@ -141,7 +141,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_x_640": {
     "imgsz": 640,
@@ -149,7 +149,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_yolo26_x_1280": {
     "imgsz": 1280,
@@ -157,7 +157,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_rtdetr_l_640": {
     "imgsz": 640,
@@ -165,7 +165,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_rtdetr_l_1280": {
     "imgsz": 1280,
@@ -173,7 +173,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_rtdetr_x_640": {
     "imgsz": 640,
@@ -181,7 +181,7 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   },
   "04_rtdetr_x_1280": {
     "imgsz": 1280,
@@ -189,6 +189,6 @@
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
     "val_ann": "experiments/04/annotation_val.json",
-    "epochs": 120
+    "epochs": 100
   }
 }
