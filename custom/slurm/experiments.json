@@ -1,6 +1,7 @@
 {
   "04_yolo11_n_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo11n.yaml",
     "ckpt": "checkpoints/yolo11n.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -9,6 +10,7 @@
   },
   "04_yolo11_n_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo11n.yaml",
     "ckpt": "checkpoints/yolo11n.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -17,6 +19,7 @@
   },
   "04_yolo11_s_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo11s.yaml",
     "ckpt": "checkpoints/yolo11s.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -25,6 +28,7 @@
   },
   "04_yolo11_s_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo11s.yaml",
     "ckpt": "checkpoints/yolo11s.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -33,6 +37,7 @@
   },
   "04_yolo11_m_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo11m.yaml",
     "ckpt": "checkpoints/yolo11m.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -41,6 +46,7 @@
   },
   "04_yolo11_m_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo11m.yaml",
     "ckpt": "checkpoints/yolo11m.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -49,6 +55,7 @@
   },
   "04_yolo11_l_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo11l.yaml",
     "ckpt": "checkpoints/yolo11l.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -57,6 +64,7 @@
   },
   "04_yolo11_l_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo11l.yaml",
     "ckpt": "checkpoints/yolo11l.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -65,6 +73,7 @@
   },
   "04_yolo11_x_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo11x.yaml",
     "ckpt": "checkpoints/yolo11x.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -73,6 +82,7 @@
   },
   "04_yolo11_x_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo11x.yaml",
     "ckpt": "checkpoints/yolo11x.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -81,6 +91,7 @@
   },
   "04_yolo26_n_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo26n.yaml",
     "ckpt": "checkpoints/yolo26n.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -89,6 +100,7 @@
   },
   "04_yolo26_n_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo26n.yaml",
     "ckpt": "checkpoints/yolo26n.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -97,6 +109,7 @@
   },
   "04_yolo26_s_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo26s.yaml",
     "ckpt": "checkpoints/yolo26s.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -105,6 +118,7 @@
   },
   "04_yolo26_s_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo26s.yaml",
     "ckpt": "checkpoints/yolo26s.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -113,6 +127,7 @@
   },
   "04_yolo26_m_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo26m.yaml",
     "ckpt": "checkpoints/yolo26m.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -121,6 +136,7 @@
   },
   "04_yolo26_m_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo26m.yaml",
     "ckpt": "checkpoints/yolo26m.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -129,6 +145,7 @@
   },
   "04_yolo26_l_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo26l.yaml",
     "ckpt": "checkpoints/yolo26l.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -137,6 +154,7 @@
   },
   "04_yolo26_l_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo26l.yaml",
     "ckpt": "checkpoints/yolo26l.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -145,6 +163,7 @@
   },
   "04_yolo26_x_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_yolo26x.yaml",
     "ckpt": "checkpoints/yolo26x.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -153,6 +172,7 @@
   },
   "04_yolo26_x_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_yolo26x.yaml",
     "ckpt": "checkpoints/yolo26x.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -161,6 +181,7 @@
   },
   "04_rtdetr_l_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_rtdetr-l.yaml",
     "ckpt": "checkpoints/rtdetr-l.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -169,6 +190,7 @@
   },
   "04_rtdetr_l_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_rtdetr-l.yaml",
     "ckpt": "checkpoints/rtdetr-l.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -177,6 +199,7 @@
   },
   "04_rtdetr_x_640": {
     "imgsz": 640,
+    "model": "custom/cfg/cls_feat_rtdetr-x.yaml",
     "ckpt": "checkpoints/rtdetr-x.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
@@ -185,6 +208,7 @@
   },
   "04_rtdetr_x_1280": {
     "imgsz": 1280,
+    "model": "custom/cfg/cls_feat_rtdetr-x.yaml",
     "ckpt": "checkpoints/rtdetr-x.pt",
     "data_dir": "../../data_hub/datasets",
     "train_ann": "experiments/04/annotation_train.json",
