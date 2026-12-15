@@ -2,7 +2,7 @@ import json
 from ast import literal_eval
 
 
-def coreml_rtdetr(path, conf=0.4, iou=0.5):
+def coreml_rtdetr(path, conf=0.4, iou=1.0):
     """Return an RT-DETR package with the standard Core ML detection interface."""
     import coremltools as ct
     from coremltools.models import datatypes
@@ -21,21 +21,28 @@ def coreml_rtdetr(path, conf=0.4, iou=0.5):
     if len(shape) != 3 or shape[0] != 1 or shape[2] != 4 + len(names):
         raise ValueError(f"Expected RT-DETR output [1, queries, {4 + len(names)}], got {shape}")
     _, queries, channels = shape
+    padded_classes = ((len(names) + 79) // 80) * 80
 
     # RT-DETR already returns normalized center-xywh boxes and class probabilities.
     decoder = NeuralNetworkBuilder(
         [(output.name, datatypes.Array(*shape))],
-        [("scores", datatypes.Array(queries, len(names))), ("boxes", datatypes.Array(queries, 4))],
+        [("scores", datatypes.Array(queries, padded_classes)), ("boxes", datatypes.Array(queries, 4))],
         disable_rank5_shape_mapping=True,
         use_float_arraytype=True,
     )
     decoder.add_reshape_static("remove_batch", output.name, "predictions", [queries, channels])
-    decoder.add_split_nd("split_predictions", "predictions", ["boxes", "scores"], axis=1, split_sizes=[4, len(names)])
+    scores = "raw_scores" if padded_classes != len(names) else "scores"
+    decoder.add_split_nd("split_predictions", "predictions", ["boxes", scores], axis=1, split_sizes=[4, len(names)])
+    if padded_classes != len(names):  # Match Ultralytics' MLProgram NMS workaround.
+        decoder.add_constant_pad(
+            "pad_classes", [scores], "scores", value=0.0,
+            pad_amounts=[0, 0, 0, padded_classes - len(names)],
+        )
     decoded_model = ct.utils.make_pipeline(model, ct.models.MLModel(decoder.spec, skip_model_load=True))
 
     # Expose both threshold inputs with the shared Core ML export defaults.
     detector = pipeline_coreml(
-        decoded_model, (1, channels, queries), metadata={"names": names},
+        decoded_model, (1, padded_classes + 4, queries), metadata={"names": names},
         weights_dir=decoded_model.weights_dir, iou=iou, conf=conf, agnostic_nms=True,
     )
     pipeline = detector.get_spec()
