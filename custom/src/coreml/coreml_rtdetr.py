@@ -2,7 +2,7 @@ import json
 from ast import literal_eval
 
 
-def coreml_rtdetr(path):
+def coreml_rtdetr(path, conf=0.4, iou=0.5):
     """Return an RT-DETR package with the standard Core ML detection interface."""
     import coremltools as ct
     from coremltools.models import datatypes
@@ -33,10 +33,10 @@ def coreml_rtdetr(path):
     decoder.add_split_nd("split_predictions", "predictions", ["boxes", "scores"], axis=1, split_sizes=[4, len(names)])
     decoded_model = ct.utils.make_pipeline(model, ct.models.MLModel(decoder.spec, skip_model_load=True))
 
-    # Keep RT-DETR's NMS-free behavior by default, while exposing both threshold inputs.
+    # Expose both threshold inputs with the shared Core ML export defaults.
     detector = pipeline_coreml(
         decoded_model, (1, channels, queries), metadata={"names": names},
-        weights_dir=decoded_model.weights_dir, iou=1.0, conf=0.25, agnostic_nms=True,
+        weights_dir=decoded_model.weights_dir, iou=iou, conf=conf, agnostic_nms=True,
     )
     pipeline = detector.get_spec()
     pipeline.description.metadata.MergeFrom(spec.description.metadata)
@@ -45,6 +45,6 @@ def coreml_rtdetr(path):
     metadata = pipeline.description.metadata.userDefined
     metadata["classes"] = json.dumps(list(names.values()))
     args = literal_eval(metadata.get("args", "{}"))
-    args.update(nms=True, iou=1.0, conf=0.25, agnostic_nms=True)
+    args.update(nms=True, iou=iou, conf=conf, agnostic_nms=True)
     metadata["args"] = str(args)
     return ct.models.MLModel(pipeline, weights_dir=decoded_model.weights_dir, skip_model_load=True)

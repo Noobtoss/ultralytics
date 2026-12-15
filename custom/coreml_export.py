@@ -63,11 +63,11 @@ def main():
         imgsz = args.get("imgsz", 1280)  # YAML value if present
 
     if model_type == "yolo":
-        model.export(format="coreml", imgsz=imgsz, nms=True)
+        model.export(format="coreml", imgsz=imgsz, nms=True, conf=0.4, iou=0.5)
 
     if model_type == "rtdetr":
         path = model.export(format="coreml", imgsz=imgsz, nms=False)
-        coreml_rtdetr(path).save(path)
+        coreml_rtdetr(path, conf=0.4, iou=0.5).save(path)
 
 
 if __name__ == "__main__":
