@@ -8,7 +8,7 @@
 #   BATCH_SIZE=4   # max tasks per sbatch call (default: 4)
 #
 # Make executable:
-#   chmod +x submit_loop.sh
+#   chmod +x custom/slurm/submit_loop.sh
 #
 # Run:
 #   ./submit_loop.sh [slurm_script] [array] [loop_num] [qos]
