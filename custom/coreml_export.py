@@ -66,8 +66,8 @@ def main():
         model.export(format="coreml", imgsz=imgsz, nms=True, conf=0.4, iou=0.5)
 
     if model_type == "rtdetr":
-        path = model.export(format="coreml", imgsz=imgsz, nms=False)
-        coreml_rtdetr(path, conf=0.4).save(path)
+        path = model.export(format="coreml", imgsz=imgsz, nms=False, quantize=None)
+        coreml_rtdetr(path, conf=0.4, iou=1.0).save(path)  # rtdetr does not use nms, hence iou=1.0
 
 
 if __name__ == "__main__":
