@@ -46,6 +46,10 @@ def coreml_rtdetr(path, conf: float= 0.4, iou: float = 1.0):
         weights_dir=decoded_model.weights_dir, iou=iou, conf=conf, agnostic_nms=True,
     )
     pipeline = detector.get_spec()
+    # Keep the detector and decoder at the top level for Xcode's compute-unit mapping.
+    models = pipeline.pipeline.models
+    for i, submodel in enumerate(models.pop(0).pipeline.models):
+        models.insert(i, submodel)
     pipeline.description.metadata.MergeFrom(spec.description.metadata)
     for feature in pipeline.description.input[1:]:
         feature.type.isOptional = True

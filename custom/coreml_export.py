@@ -66,7 +66,8 @@ def main():
         model.export(format="coreml", imgsz=imgsz, nms=True, conf=0.4, iou=0.5)
 
     if model_type == "rtdetr":
-        path = model.export(format="coreml", imgsz=imgsz, nms=False)
+        # Keep FP32: FP16 lost detections on the Neural Engine with this checkpoint.
+        path = model.export(format="coreml", imgsz=imgsz, nms=False, quantize=None)
         coreml_rtdetr(path, conf=0.4).save(path)
 
 
