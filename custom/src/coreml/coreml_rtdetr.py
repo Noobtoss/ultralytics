@@ -2,7 +2,7 @@ import json
 from ast import literal_eval
 
 
-def coreml_rtdetr(path, conf=0.4, iou=1.0):
+def coreml_rtdetr(path, conf: float= 0.4, iou: float = 1.0):
     """Return an RT-DETR package with the standard Core ML detection interface."""
     import coremltools as ct
     from coremltools.models import datatypes
